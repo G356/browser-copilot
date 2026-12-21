@@ -43,6 +43,7 @@ import FeedbackCard from './FeedbackCard'
 import { useSettings } from './hooks/useSettings'
 import { useI18n, useT } from './i18n'
 import Banner from './components/Banner'
+import InfoHint from './components/InfoHint'
 
 /**
  * Per-connection → window assignment surface, rendered independently in EVERY
@@ -85,10 +86,14 @@ function AgentBindingsCard(props: {
 
   return (
     <div className="mt-2 space-y-2 rounded-lg border border-border bg-panel-2 p-3">
-      <div className="text-[12.5px] font-medium text-ink">{t.settingsLocalAgentBindingsTitle}</div>
-      <p className="m-0 text-[11.5px] leading-relaxed text-muted">
-        {t.settingsLocalAgentBindingsHint}
-      </p>
+      <div className="flex items-center gap-1.5">
+        <div className="text-[12.5px] font-medium text-ink">
+          {t.settingsLocalAgentBindingsTitle}
+        </div>
+        <InfoHint topic={t.settingsLocalAgentBindingsTitle}>
+          {t.settingsLocalAgentBindingsHint}
+        </InfoHint>
+      </div>
 
       {agents.map((agent) => {
         const bound = bindings[agent.name]
@@ -810,8 +815,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Recovery --- */}
       <div className="card">
-        <div className="card-title">{t.settingsRecovery}</div>
-        <p className="hint">{t.settingsRecoveryIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsRecovery}</div>
+          <InfoHint topic={t.settingsRecovery}>{t.settingsRecoveryIntro}</InfoHint>
+        </div>
         <div className="actions">
           <button onClick={() => void reloadExtension()} type="button">
             {t.settingsReloadExtension}
@@ -821,8 +828,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Download directory --- */}
       <div className="card">
-        <div className="card-title">{t.settingsDownloadDir}</div>
-        <p className="hint">{t.settingsDownloadDirIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsDownloadDir}</div>
+          <InfoHint topic={t.settingsDownloadDir}>{t.settingsDownloadDirIntro}</InfoHint>
+        </div>
         <p className="hint">
           {downloadDirName
             ? t.settingsDownloadDirFolder({ name: downloadDirName })
@@ -853,11 +862,13 @@ export default function SettingsTab({ onLocaleChange }: Props) {
               <button
                 disabled={downloadBusy || !downloadHandle}
                 onClick={locateDownloadDir}
-                title={t.settingsDownloadDirLocateHint}
                 type="button"
               >
                 {t.settingsDownloadDirLocate}
               </button>
+              <InfoHint className="self-center" topic={t.settingsDownloadDirLocate}>
+                {t.settingsDownloadDirLocateHint}
+              </InfoHint>
             </>
           ) : (
             <button disabled={downloadBusy} onClick={() => void chooseDownloadDir()} type="button">
@@ -865,7 +876,6 @@ export default function SettingsTab({ onLocaleChange }: Props) {
             </button>
           )}
         </div>
-        {downloadDirName && <p className="hint">{t.settingsDownloadDirLocateHint}</p>}
         <label className="checkbox">
           <input
             checked={settings.downloadAutoSave}
@@ -884,8 +894,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Local agent (WebSocket + MCP adapter) --- */}
       <div className="card">
-        <div className="card-title">{t.settingsLocalAgent}</div>
-        <p className="hint">{t.settingsLocalAgentIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsLocalAgent}</div>
+          <InfoHint topic={t.settingsLocalAgent}>{t.settingsLocalAgentIntro}</InfoHint>
+        </div>
         <Switch
           checked={settings.localAgentEnabled}
           label={t.settingsLocalAgentEnable}
@@ -986,8 +998,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Element picker --- */}
       <div className="card">
-        <div className="card-title">{t.settingsElementPicker}</div>
-        <p className="hint">{t.settingsElementPickerIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsElementPicker}</div>
+          <InfoHint topic={t.settingsElementPicker}>{t.settingsElementPickerIntro}</InfoHint>
+        </div>
         <Switch
           checked={settings.elementPickerEnabled}
           label={t.settingsElementPickerEnable}
@@ -1025,8 +1039,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Unattended window policy --- */}
       <div className="card">
-        <div className="card-title">{t.settingsWindowPolicyLabel}</div>
-        <p className="hint">{t.settingsWindowPolicyHelp}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsWindowPolicyLabel}</div>
+          <InfoHint topic={t.settingsWindowPolicyLabel}>{t.settingsWindowPolicyHelp}</InfoHint>
+        </div>
 
         <div className="field">
           <label htmlFor="unattended-policy">{t.settingsWindowPolicyLabel}</label>
@@ -1069,9 +1085,15 @@ export default function SettingsTab({ onLocaleChange }: Props) {
           </div>
         )}
 
-        <label className="field">
-          <span>{t.settingsMaxRunWindows}</span>
+        <div className="field">
+          <div className="mb-1 flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold tracking-[0.04em] text-muted uppercase">
+              {t.settingsMaxRunWindows}
+            </span>
+            <InfoHint topic={t.settingsMaxRunWindows}>{t.settingsMaxRunWindowsHelp}</InfoHint>
+          </div>
           <NumberInput
+            aria-label={t.settingsMaxRunWindows}
             fallback={RUN_WINDOW_LIMITS.default}
             max={RUN_WINDOW_LIMITS.max}
             min={RUN_WINDOW_LIMITS.min}
@@ -1084,34 +1106,38 @@ export default function SettingsTab({ onLocaleChange }: Props) {
             style={{ maxWidth: 96 }}
             value={settings?.maxConcurrentRunWindows ?? RUN_WINDOW_LIMITS.default}
           />
-        </label>
-        <p className="hint">{t.settingsMaxRunWindowsHelp}</p>
+        </div>
       </div>
 
       {/* --- Agent behaviour --- */}
       <div className="card">
-        <div className="card-title">{t.settingsContextTitle}</div>
-        <p className="hint">{t.settingsContextIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsContextTitle}</div>
+          <InfoHint topic={t.settingsContextTitle}>{t.settingsContextIntro}</InfoHint>
+        </div>
 
         {/* System prompt — collapsed by default */}
-        <button
-          aria-expanded={promptOpen}
-          className="disclosure"
-          onClick={() => setPromptOpen((open) => !open)}
-          type="button"
-        >
-          <span className="disclosure-caret" aria-hidden="true">
-            {promptOpen ? '▾' : '▸'}
-          </span>
-          <b>{t.settingsSystemPrompt}</b>
-          {!promptDraft || promptDraft.trim().length === 0 ? (
-            <span className="disclosure-state">{t.settingsStateDefault}</span>
-          ) : (
-            <span className="disclosure-state disclosure-state-custom">
-              {t.settingsStateCustom}
+        <div className="mt-0.5 flex items-center gap-1.5 border-t border-border">
+          <button
+            aria-expanded={promptOpen}
+            className="disclosure w-auto! min-w-0 flex-1 border-t-0! mt-0!"
+            onClick={() => setPromptOpen((open) => !open)}
+            type="button"
+          >
+            <span className="disclosure-caret" aria-hidden="true">
+              {promptOpen ? '▾' : '▸'}
             </span>
-          )}
-        </button>
+            <b>{t.settingsSystemPrompt}</b>
+            {!promptDraft || promptDraft.trim().length === 0 ? (
+              <span className="disclosure-state">{t.settingsStateDefault}</span>
+            ) : (
+              <span className="disclosure-state disclosure-state-custom">
+                {t.settingsStateCustom}
+              </span>
+            )}
+          </button>
+          <InfoHint topic={t.settingsSystemPrompt}>{t.settingsSystemPromptHint}</InfoHint>
+        </div>
         {promptOpen && (
           <div className="disclosure-body">
             <div className="context-prompt-head">
@@ -1129,7 +1155,6 @@ export default function SettingsTab({ onLocaleChange }: Props) {
                 {t.settingsPromptReset}
               </button>
             </div>
-            <p className="hint">{t.settingsSystemPromptHint}</p>
             <textarea
               className="prompt-editor"
               onBlur={(event) => savePrompt(event.target.value)}
@@ -1149,21 +1174,24 @@ export default function SettingsTab({ onLocaleChange }: Props) {
         )}
 
         {/* Tools — collapsed by default */}
-        <button
-          aria-expanded={toolsOpen}
-          className="disclosure"
-          onClick={() => setToolsOpen((open) => !open)}
-          type="button"
-        >
-          <span className="disclosure-caret" aria-hidden="true">
-            {toolsOpen ? '▾' : '▸'}
-          </span>
-          <b>{t.settingsTools}</b>
-          <span className="disclosure-state">
-            {TOOL_META.length - settings.disabledTools.length}/{TOOL_META.length}{' '}
-            {t.settingsToolsEnabled}
-          </span>
-        </button>
+        <div className="mt-0.5 flex items-center gap-1.5 border-t border-border">
+          <button
+            aria-expanded={toolsOpen}
+            className="disclosure w-auto! min-w-0 flex-1 border-t-0! mt-0!"
+            onClick={() => setToolsOpen((open) => !open)}
+            type="button"
+          >
+            <span className="disclosure-caret" aria-hidden="true">
+              {toolsOpen ? '▾' : '▸'}
+            </span>
+            <b>{t.settingsTools}</b>
+            <span className="disclosure-state">
+              {TOOL_META.length - settings.disabledTools.length}/{TOOL_META.length}{' '}
+              {t.settingsToolsEnabled}
+            </span>
+          </button>
+          <InfoHint topic={t.settingsTools}>{t.settingsToolsHint}</InfoHint>
+        </div>
         {toolsOpen && (
           <div className="disclosure-body">
             <div className="context-tools-head">
@@ -1193,7 +1221,6 @@ export default function SettingsTab({ onLocaleChange }: Props) {
                 </button>
               </div>
             </div>
-            <p className="hint">{t.settingsToolsHint}</p>
             <div className="tool-toggle-list">
               {TOOL_SECTIONS.map((section) => (
                 <section className="flex flex-col gap-2" key={section.id}>
@@ -1239,27 +1266,32 @@ export default function SettingsTab({ onLocaleChange }: Props) {
             by category in workflow-generation mode, so they are not part of
             `disabledTools`; showing them here answers "what can it actually
             do?" without implying they can be switched off. */}
-        <button
-          aria-expanded={operatorToolsOpen}
-          className="disclosure"
-          onClick={() => setOperatorToolsOpen((open) => !open)}
-          type="button"
-        >
-          <span className="disclosure-caret" aria-hidden="true">
-            {operatorToolsOpen ? '▾' : '▸'}
-          </span>
-          <b>{t.settingsOperatorTools}</b>
-          <span className="disclosure-state">
-            {ADVERTISABLE_OPERATOR_CATEGORIES.reduce(
-              (sum, category) => sum + OPERATOR_CATEGORY_ENTRIES[category].length,
-              0,
-            )}{' '}
-            {t.settingsToolsEnabled}
-          </span>
-        </button>
+        <div className="mt-0.5 flex items-center gap-1.5 border-t border-border">
+          <button
+            aria-expanded={operatorToolsOpen}
+            className="disclosure w-auto! min-w-0 flex-1 border-t-0! mt-0!"
+            onClick={() => setOperatorToolsOpen((open) => !open)}
+            type="button"
+          >
+            <span className="disclosure-caret" aria-hidden="true">
+              {operatorToolsOpen ? '▾' : '▸'}
+            </span>
+            <b>{t.settingsOperatorTools}</b>
+            <span className="disclosure-state">
+              {ADVERTISABLE_OPERATOR_CATEGORIES.reduce(
+                (sum, category) => sum + OPERATOR_CATEGORY_ENTRIES[category].length,
+                0,
+              )}{' '}
+              {t.settingsToolsEnabled}
+            </span>
+          </button>
+          <InfoHint topic={t.settingsOperatorTools}>
+            <p>{t.settingsOperatorToolsHint}</p>
+            <p>{t.settingsOperatorToolsReadOnly}</p>
+          </InfoHint>
+        </div>
         {operatorToolsOpen && (
           <div className="disclosure-body">
-            <p className="hint">{t.settingsOperatorToolsHint}</p>
             <div className="tool-toggle-list">
               <div className="tool-toggle">
                 <span>
@@ -1291,19 +1323,18 @@ export default function SettingsTab({ onLocaleChange }: Props) {
                 </div>
               ))}
             </div>
-            <p className="hint" style={{ marginTop: '8px' }}>
-              {t.settingsOperatorToolsReadOnly}
-            </p>
           </div>
         )}
       </div>
 
       {/* --- History retention --- */}
       <div className="mb-2.5 rounded-[10px] border border-border bg-panel p-3">
-        <div className="font-semibold text-ink">{t.settingsHistoryRetentionTitle}</div>
-        <p className="mt-1.5 mb-2.5 text-[11px] leading-relaxed text-muted">
-          {t.settingsHistoryRetentionHint}
-        </p>
+        <div className="mb-2.5 flex items-center gap-1.5">
+          <div className="font-semibold text-ink">{t.settingsHistoryRetentionTitle}</div>
+          <InfoHint topic={t.settingsHistoryRetentionTitle}>
+            {t.settingsHistoryRetentionHint}
+          </InfoHint>
+        </div>
         <div className="flex flex-col gap-2">
           {historyLimitFields.map(({ field, label }) => (
             <label
@@ -1355,8 +1386,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Page access --- */}
       <div className="card">
-        <div className="card-title">{t.settingsPageAccess}</div>
-        <p className="hint">{t.settingsPageAccessIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsPageAccess}</div>
+          <InfoHint topic={t.settingsPageAccess}>{t.settingsPageAccessIntro}</InfoHint>
+        </div>
         <div className="actions">
           <button onClick={() => void checkPage()} type="button">
             {t.settingsCheckTab}
@@ -1366,8 +1399,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Storage location --- */}
       <div className="card">
-        <div className="card-title">{t.settingsStorage}</div>
-        <p className="hint">{t.settingsStorageIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsStorage}</div>
+          <InfoHint topic={t.settingsStorage}>{t.settingsStorageIntro}</InfoHint>
+        </div>
         <p className="hint">
           {storageDirName
             ? storageMode === 'file'
@@ -1418,8 +1453,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Installation info --- */}
       <div className="card">
-        <div className="card-title">{t.settingsInstallInfo}</div>
-        <p className="hint">{t.settingsInstallInfoIntro}</p>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsInstallInfo}</div>
+          <InfoHint topic={t.settingsInstallInfo}>{t.settingsInstallInfoIntro}</InfoHint>
+        </div>
         <ul className="mb-1 flex flex-col gap-1.5 text-xs">
           <li className="flex gap-2">
             <span className="w-[92px] shrink-0 text-muted">{t.settingsInstallVersion}</span>
@@ -1445,9 +1482,11 @@ export default function SettingsTab({ onLocaleChange }: Props) {
             <button onClick={openExtensionsPage} type="button">
               {t.settingsInstallOpenExtensions}
             </button>
+            <InfoHint className="self-center" topic={t.settingsInstallOpenExtensions}>
+              {t.settingsInstallOpenHint}
+            </InfoHint>
           </div>
         )}
-        {extensionsPageUrl && <p className="hint">{t.settingsInstallOpenHint}</p>}
       </div>
 
       <UpdateSettingsCard />
@@ -1505,17 +1544,21 @@ export default function SettingsTab({ onLocaleChange }: Props) {
           </label>
           <p className="hint error">{t.settingsLocalAgentWarning}</p>
 
-          <Switch
-            checked={settings.localAgentAllowReload}
-            label={t.settingsLocalAgentAllowReload}
-            onChange={(localAgentAllowReload) =>
-              void mutate({
-                type: 'settings.set',
-                patch: { localAgentAllowReload },
-              })
-            }
-          />
-          <p className="hint">{t.settingsLocalAgentAllowReloadHint}</p>
+          <div className="flex items-center gap-1.5">
+            <Switch
+              checked={settings.localAgentAllowReload}
+              label={t.settingsLocalAgentAllowReload}
+              onChange={(localAgentAllowReload) =>
+                void mutate({
+                  type: 'settings.set',
+                  patch: { localAgentAllowReload },
+                })
+              }
+            />
+            <InfoHint topic={t.settingsLocalAgentAllowReload}>
+              {t.settingsLocalAgentAllowReloadHint}
+            </InfoHint>
+          </div>
 
           <div className="mt-3 rounded-lg border border-border bg-panel-2 p-3">
             <div className="flex items-start justify-between gap-3">
@@ -1552,10 +1595,10 @@ export default function SettingsTab({ onLocaleChange }: Props) {
             )}
           </div>
 
-          <p className="hint" style={{ marginTop: 12, marginBottom: 4 }}>
-            {t.settingsLocalAgentMcpTitle}
-          </p>
-          <p className="hint">{t.settingsLocalAgentMcpHint}</p>
+          <div className="mt-3 mb-1 flex items-center gap-1.5">
+            <span className="text-[11px] text-muted">{t.settingsLocalAgentMcpTitle}</span>
+            <InfoHint topic={t.settingsLocalAgentMcpTitle}>{t.settingsLocalAgentMcpHint}</InfoHint>
+          </div>
           <div role="tablist" style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
             {(
               [

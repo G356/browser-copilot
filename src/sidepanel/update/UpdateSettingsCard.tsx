@@ -9,6 +9,7 @@
 
 import { useState, type ReactElement } from 'react'
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '../../ui/button-styles'
+import InfoHint from '../components/InfoHint'
 import { useI18n, useT } from '../i18n'
 import { describeCheckError } from './error-text'
 import { openReleasePage } from './open-release'
@@ -56,14 +57,16 @@ export default function UpdateSettingsCard(): ReactElement {
 
   return (
     <div className="mb-2.5 rounded-[10px] border border-border bg-panel p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <span className="font-semibold">{t.updateSettingsTitle}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span className="inline-flex items-center gap-1.5 font-semibold">
+          {t.updateSettingsTitle}
+          <InfoHint topic={t.updateSettingsTitle}>{t.updateSettingsHint}</InfoHint>
+        </span>
         <span className="text-[11px] text-faint">
           {t.updateCurrentVersion({ version: snapshot.currentVersion })}
         </span>
       </div>
-      <p className="mt-1.5 mb-2.5 text-[11px] leading-relaxed text-muted">{t.updateSettingsHint}</p>
-      <p className={`m-0 text-[12px] leading-relaxed ${statusClass}`}>{status}</p>
+      <p className={`mt-2 mb-0 text-[12px] leading-relaxed ${statusClass}`}>{status}</p>
       {latest && errorText && (
         <p className="mt-1 mb-0 text-[11px] leading-relaxed text-warn">
           {t.updateCheckFailed({ detail: errorText })}

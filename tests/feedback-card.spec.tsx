@@ -26,6 +26,9 @@ describe('feedback card', () => {
     expect(markup).toContain('Feedback &amp; suggestions')
     expect(markup).toContain('Send feedback…')
     expect(markup).not.toContain('role="dialog"')
+    // The intro is now behind the ⓘ trigger, not printed in the card.
+    expect(markup).not.toContain('Report a bug or suggest an improvement')
+    expect(markup).toContain('Show description for Feedback')
   })
 
   it('is translated on the Chinese panel', () => {

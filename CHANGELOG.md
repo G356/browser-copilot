@@ -53,6 +53,16 @@ with only the slight side margin the mark's own proportions require). 16, 32,
 and website icon folders, and the social preview embeds the same icon. The
 extension ID, storage paths and manifest icon paths are unchanged.
 
+### Changed — Settings descriptions move behind an info icon
+
+The **Settings** and **Model settings** tabs no longer print every explanatory
+paragraph under each card and field. A small ⓘ next to the card title or field
+label reveals that description on hover; clicking pins it so the text can be
+read or selected without keeping the pointer on the icon, and a second click,
+an outside press or Escape dismisses it. Current values, errors, security
+warnings and action links stay visible, as does the provider dialog's dynamic
+preset description. The new accessible label is bilingual.
+
 ### Changed — Renamed to Cogflo
 
 The project is now **Cogflo** and its repository lives at

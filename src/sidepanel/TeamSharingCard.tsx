@@ -29,6 +29,7 @@ import {
 import { isClassicToken } from '../lib/marketplace/token'
 import { MarketplaceError } from '../lib/marketplace/types'
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '../ui/button-styles'
+import InfoHint from './components/InfoHint'
 import { marketplaceErrorMessage } from './marketplace-errors'
 import { useT } from './i18n'
 
@@ -117,8 +118,10 @@ export default function TeamSharingCard({ initialConnections }: Props): ReactEle
   const connected = connections ?? []
   return (
     <div className="mb-2.5 rounded-[10px] border border-border bg-panel p-3">
-      <span className="font-semibold">{t.settingsTeamTitle}</span>
-      <p className="mt-1.5 mb-2.5 text-[11px] leading-relaxed text-muted">{t.settingsTeamIntro}</p>
+      <div className="mb-2.5 flex items-center gap-1.5">
+        <span className="font-semibold">{t.settingsTeamTitle}</span>
+        <InfoHint topic={t.settingsTeamTitle}>{t.settingsTeamIntro}</InfoHint>
+      </div>
 
       {connected.length > 0 && (
         <ul className="mb-2.5 flex list-none flex-col gap-1.5 p-0">
@@ -179,14 +182,18 @@ export default function TeamSharingCard({ initialConnections }: Props): ReactEle
               value={repoInput}
             />
           </label>
-          <label className="block">
-            <span className="mb-1 block text-[12px] font-medium text-muted">
-              {t.settingsTeamTokenLabel}
-            </span>
+          <div>
+            <div className="mb-1 flex items-center gap-1.5">
+              <label className="mb-0! text-[12px]! font-medium text-muted" htmlFor="team-token">
+                {t.settingsTeamTokenLabel}
+              </label>
+              <InfoHint topic={t.settingsTeamTokenLabel}>{t.settingsTeamTokenHint}</InfoHint>
+            </div>
             <input
               autoComplete="off"
               className="w-full"
               disabled={busy}
+              id="team-token"
               onChange={(event) => {
                 setTokenInput(event.target.value)
                 setError(null)
@@ -196,12 +203,11 @@ export default function TeamSharingCard({ initialConnections }: Props): ReactEle
               value={tokenInput}
             />
             <span className="mt-1 block text-[11px] leading-snug text-muted">
-              {t.settingsTeamTokenHint}{' '}
               <a className="text-accent" href={TOKEN_URL} rel="noreferrer" target="_blank">
                 {t.settingsTeamTokenLink}
               </a>
             </span>
-          </label>
+          </div>
           {error && (
             <p className="m-0 text-[11.5px] leading-relaxed text-err" role="alert">
               {error}

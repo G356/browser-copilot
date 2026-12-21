@@ -238,6 +238,9 @@ describe('the settings card', () => {
     expect(container.textContent).toContain('Installed version: 0.6.7')
     expect(container.textContent).toContain('Version 0.6.8 is ready to install.')
     expect(container.textContent).toContain('Last checked')
+    // The check-cadence explanation is behind the card's ⓘ trigger.
+    expect(container.textContent).not.toContain('Checks GitHub Releases every 12 hours')
+    expect(buttonByLabel(container, 'Show description for Updates')).toBeDefined()
     await click(buttonByText(container, 'Check for updates'))
     expect(sendMessageSpy).toHaveBeenCalledWith({ type: 'update.check', force: true })
   })

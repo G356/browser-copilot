@@ -37,6 +37,7 @@ import FormDialog, { FormDialogCancelButton, FormDialogPrimaryButton } from '../
 import { useSettings } from './hooks/useSettings'
 import { useT } from './i18n'
 import Banner from './components/Banner'
+import InfoHint from './components/InfoHint'
 
 /** Editable form state; numbers stay strings so partial input is allowed. */
 interface Draft extends Omit<
@@ -474,9 +475,11 @@ export default function ModelsTab() {
       {/* --- Providers: status cards only; editing opens the dialog below --- */}
       <div className="card">
         <div className="card-head">
-          <span className="card-title">{t.settingsProviders}</span>
+          <div className="inline-flex items-center gap-1.5">
+            <span className="card-title">{t.settingsProviders}</span>
+            <InfoHint topic={t.settingsProviders}>{t.settingsProvidersIntro}</InfoHint>
+          </div>
         </div>
-        <p className="hint">{t.settingsProvidersIntro}</p>
 
         {settings.providers.length === 0 && <div className="empty">{t.settingsNoProvider}</div>}
 
@@ -659,7 +662,12 @@ export default function ModelsTab() {
           </div>
 
           <div className="field">
-            <label htmlFor="p-base">{t.settingsBaseUrl}</label>
+            <div className="mb-1 flex items-center gap-1.5">
+              <label className="mb-0!" htmlFor="p-base">
+                {t.settingsBaseUrl}
+              </label>
+              <InfoHint topic={t.settingsBaseUrl}>{t.settingsBaseUrlHint}</InfoHint>
+            </div>
             <input
               id="p-base"
               onChange={(event) =>
@@ -668,9 +676,6 @@ export default function ModelsTab() {
               placeholder="https://ark.cn-beijing.volces.com/api/v3"
               value={draft.baseUrl}
             />
-            <p className="hint" style={{ marginBottom: 0 }}>
-              {t.settingsBaseUrlHint}
-            </p>
           </div>
 
           {presetEndpoints.length > 0 && (
@@ -719,7 +724,12 @@ export default function ModelsTab() {
           </label>
 
           <div className="field" style={{ marginTop: 10 }}>
-            <label htmlFor="p-model">{t.settingsModel}</label>
+            <div className="mb-1 flex items-center gap-1.5">
+              <label className="mb-0!" htmlFor="p-model">
+                {t.settingsModel}
+              </label>
+              <InfoHint topic={t.settingsModel}>{t.settingsModelActiveHint}</InfoHint>
+            </div>
             <div className="flex items-center gap-2">
               <input
                 className="min-w-0 flex-1"
@@ -812,9 +822,6 @@ export default function ModelsTab() {
                 </ul>
               </>
             )}
-            <p className="hint" style={{ marginBottom: 0 }}>
-              {t.settingsModelActiveHint}
-            </p>
           </div>
 
           <button onClick={() => setShowAdvanced(!showAdvanced)} type="button">
@@ -896,8 +903,10 @@ export default function ModelsTab() {
 
       {/* --- Image recognition model: status card + edit dialog --- */}
       <div className="card">
-        <div className="card-title">{t.settingsImageModel}</div>
-        <p className="hint">{t.settingsImageModelIntro}</p>
+        <div className="mb-1 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsImageModel}</div>
+          <InfoHint topic={t.settingsImageModel}>{t.settingsImageModelIntro}</InfoHint>
+        </div>
 
         <p className="hint">
           {t.settingsImageModelCurrentValue({ value: choiceLabel(settings.imageModel) })}
@@ -905,7 +914,12 @@ export default function ModelsTab() {
 
         {OCR_SUPPORTED && (
           <div className="field">
-            <label htmlFor="img-ocr-lang">{t.settingsOcrLanguage}</label>
+            <div className="mb-1 flex items-center gap-1.5">
+              <label className="mb-0!" htmlFor="img-ocr-lang">
+                {t.settingsOcrLanguage}
+              </label>
+              <InfoHint topic={t.settingsOcrLanguage}>{t.settingsOcrLanguageIntro}</InfoHint>
+            </div>
             <select
               id="img-ocr-lang"
               value={settings.ocrLanguage}
@@ -917,9 +931,6 @@ export default function ModelsTab() {
               <option value="chi_sim">简体中文 (chi_sim)</option>
               <option value="chi_sim+eng">中文 + English (chi_sim+eng)</option>
             </select>
-            <p className="hint" style={{ marginBottom: 0 }}>
-              {t.settingsOcrLanguageIntro}
-            </p>
           </div>
         )}
 
@@ -975,7 +986,12 @@ export default function ModelsTab() {
           </div>
 
           <div className="field">
-            <label htmlFor="img-model">{t.settingsModel}</label>
+            <div className="mb-1 flex items-center gap-1.5">
+              <label className="mb-0!" htmlFor="img-model">
+                {t.settingsModel}
+              </label>
+              <InfoHint topic={t.settingsModel}>{t.settingsImageModelSelectHint}</InfoHint>
+            </div>
             <select
               id="img-model"
               onChange={(event) => setImgDraft({ ...imgDraft, model: event.target.value })}
@@ -991,11 +1007,11 @@ export default function ModelsTab() {
                 </option>
               ))}
             </select>
-            <p className="hint" style={{ marginBottom: 0 }}>
-              {imgModels
-                ? t.settingsModelsAvailable({ count: imgModels.length })
-                : t.settingsImageModelSelectHint}
-            </p>
+            {imgModels && (
+              <p className="hint" style={{ marginBottom: 0 }}>
+                {t.settingsModelsAvailable({ count: imgModels.length })}
+              </p>
+            )}
           </div>
 
           <div className="actions" style={{ marginTop: 8 }}>
@@ -1012,8 +1028,10 @@ export default function ModelsTab() {
 
       {/* --- AI-takeover debug model: status card + edit dialog --- */}
       <div className="card">
-        <div className="card-title">{t.settingsTakeoverModel}</div>
-        <p className="hint">{t.settingsTakeoverModelIntro}</p>
+        <div className="mb-1 flex items-center gap-1.5">
+          <div className="card-title">{t.settingsTakeoverModel}</div>
+          <InfoHint topic={t.settingsTakeoverModel}>{t.settingsTakeoverModelIntro}</InfoHint>
+        </div>
 
         <p className="hint">
           {t.settingsImageModelCurrentValue({ value: choiceLabel(settings.takeoverModel) })}
@@ -1071,7 +1089,12 @@ export default function ModelsTab() {
           </div>
 
           <div className="field">
-            <label htmlFor="takeover-model">{t.settingsModel}</label>
+            <div className="mb-1 flex items-center gap-1.5">
+              <label className="mb-0!" htmlFor="takeover-model">
+                {t.settingsModel}
+              </label>
+              <InfoHint topic={t.settingsModel}>{t.settingsTakeoverModelSelectHint}</InfoHint>
+            </div>
             <select
               id="takeover-model"
               onChange={(event) =>
@@ -1089,11 +1112,11 @@ export default function ModelsTab() {
                 </option>
               ))}
             </select>
-            <p className="hint" style={{ marginBottom: 0 }}>
-              {takeoverModels
-                ? t.settingsModelsAvailable({ count: takeoverModels.length })
-                : t.settingsTakeoverModelSelectHint}
-            </p>
+            {takeoverModels && (
+              <p className="hint" style={{ marginBottom: 0 }}>
+                {t.settingsModelsAvailable({ count: takeoverModels.length })}
+              </p>
+            )}
           </div>
 
           <div className="actions" style={{ marginTop: 8 }}>

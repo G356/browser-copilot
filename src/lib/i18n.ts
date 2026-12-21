@@ -84,6 +84,8 @@ export interface Messages {
   settingsWindowPolicyFixed: string
   settingsWindowPolicyHelp: string
   settingsWindowPolicyFixedWindow: string
+  /** Accessible name of the info trigger that reveals a setting's description. */
+  settingsHelpButton: ({ topic }: { topic: string }) => string
 
   // Settings: team workflow sharing (private GitHub repository)
   settingsTeamTitle: string
@@ -2052,6 +2054,7 @@ const en: Messages = {
   settingsWindowPolicyHelp:
     'Which window agent-bridge / scheduled / Feishu tasks act in when several windows run the plugin. They can only ever act in windows with the plugin open (panel expanded or minimized); with the plugin closed everywhere they fall back to the legacy global behaviour.',
   settingsWindowPolicyFixedWindow: 'Fixed window',
+  settingsHelpButton: ({ topic }) => `Show description for ${topic}`,
 
   // Settings: team workflow sharing (private GitHub repository)
   settingsTeamTitle: 'Team sharing',
@@ -3908,6 +3911,7 @@ const zhCN: Messages = {
   settingsWindowPolicyHelp:
     '当多个窗口开着插件时，指定 agent 接入 / 定时任务 / 飞书任务在哪个窗口执行。它们只会在“插件开着”（面板展开或最小化）的窗口中操作；所有窗口都关闭插件时，回退到原有全局行为。',
   settingsWindowPolicyFixedWindow: '固定窗口',
+  settingsHelpButton: ({ topic }) => `查看「${topic}」说明`,
 
   // Settings: team workflow sharing (private GitHub repository)
   settingsTeamTitle: '团队共享',

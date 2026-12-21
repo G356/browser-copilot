@@ -47,6 +47,11 @@ describe('team sharing settings card', () => {
     expect(markup).toContain('your-team/workflows')
     expect(markup).toContain('Create a token')
     expect(markup).toContain('https://github.com/settings/tokens/new?scopes=repo')
+    // Long descriptions live behind ⓘ triggers; the token action stays visible.
+    expect(markup).not.toContain('Connect one or more private GitHub repositories')
+    expect(markup).not.toContain('A classic token with the repo scope')
+    expect(markup).toContain('Show description for Team sharing')
+    expect(markup).toContain('Show description for GitHub token')
     // Both fields empty: connecting is not offered yet.
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Connect<\/button>/)
     expect(markup).not.toContain('Connect another repository')
