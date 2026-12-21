@@ -15,18 +15,22 @@ number and a note field beside it; notes are saved with the element and returned
 by `read_selected_element`. Marks stay visible on the page after the picker
 closes as numbered boxes and clickable note chips; clicking a chip reopens the
 picker with those marks restored and that note focused for editing. Press
-**Screenshot** to open the editor as an overlay in the same tab, frame the area
-to keep, and annotate it with text, arrows, rectangles, pen strokes, the
-elements' numbered boxes and note callouts. **Copy image** puts the annotated
-PNG on the clipboard for pasting into any assistant, and **Done** commits the
-image and notes to the browser session — there is no separate save-for-MCP
-step. The new MCP tool `read_selected_context` returns the latest marked batch
-in the connected assistant's browser window as a text block plus a standard MCP
-image block, so external assistants such as WorkBuddy can read the feedback
-directly. Editing marks after a screenshot keeps the image but flags it stale
-until a new screenshot is taken. Reloading or updating the extension hands the
-current picker to open tabs and retires old picker sessions; if an older page
-script is still in control, the screenshot error asks for one refresh.
+**Screenshot** to open a Feishu-style editor overlay in the same tab: drag to
+select an area (or click for the full page) and annotate immediately from the
+floating toolbar — rectangle, ellipse, arrow, pen and text, with stroke
+width/colour controls and undo. Marked elements' numbered boxes and note
+callouts stay on the image. **Download** saves the image locally; **✓** copies
+the flattened annotated PNG to the clipboard and commits the image and notes to
+the browser session in one action, with no separate save-for-MCP step. (This
+pass covers Feishu's core annotation tools; its label, mosaic, OCR and
+desktop-only capture features are not included.) The new MCP tool
+`read_selected_context` returns the latest marked batch in the connected
+assistant's browser window as a text block plus a standard MCP image block, so
+external assistants such as WorkBuddy can read the feedback directly. Editing
+marks after a screenshot keeps the image but flags it stale until a new
+screenshot is taken. Reloading or updating the extension hands the current
+picker to open tabs and retires old picker sessions; if an older page script is
+still in control, the screenshot error asks for one refresh.
 
 ### Fixed — Editing a long prompt no longer jumps the edit form to the top
 

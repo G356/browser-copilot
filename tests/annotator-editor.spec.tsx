@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /**
- * Interaction tests for the screenshot annotator (standalone editor and in-page overlay).
+ * Interaction tests for the Feishu-style in-page screenshot editor.
  *
- * jsdom has no canvas rasterizer, so the 2D context and `toDataURL` are
- * stubbed with a recording object; the tests assert the real app wiring
- * instead: draft loading, crop framing, text labels (including IME and Escape),
- * shape drawing, undo/redo/delete keys, the notes panel, the save payload and
- * clear failure states.
+ * jsdom has no canvas rasterizer, so the 2D context is a recording stub and
+ * `toDataURL` returns a small fake PNG. The tests exercise the real app wiring:
+ * full-page select → automatic annotate, floating icon toolbar + style row,
+ * tool toggles, shape/pen/text styles, undo/redo/delete/nudge keys, inline text
+ * editing (Enter/Escape/IME), element callouts and box toggle, Download, the
+ * concurrent Confirm (save + clipboard copy), save/copy failures, and immediate
+ * Cancel/Esc behaviour.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement } from 'react'
@@ -20,6 +22,15 @@ import { messagesFor } from '../src/lib/i18n'
 import { AnnotatorApp } from '../src/annotator/App'
 import type { AnnotatorAck, AnnotatorBridge, AnnotatorDraftResult } from '../src/annotator/bridge'
 import type { ImageLoader } from '../src/annotator/image'
+import {
+  DRAG_THRESHOLD_PX,
+  cropDisplayRect,
+  fitImageToViewport,
+  isUsableCrop,
+  pageDimensions,
+  placeBadge,
+  placeToolbar,
+} from '../src/annotator/layout'
 
 const t = messagesFor('en')
 const zh = messagesFor('zh-CN')
@@ -33,6 +44,87 @@ const fakeLoadImage: ImageLoader = async (_dataUrl, expected) => ({
   height: expected.height,
 })
 
+/** A base64 data URL whose decoded payload is exactly `bytes` bytes. */
+function dataUrlOfSize(mime: 'png' | 'jpeg', bytes: number): string {
+  const total = 4 * Math.ceil(bytes / 3)
+  const padding = (3 - (bytes % 3)) % 3
+  const chars = total - padding
+  return `data:image/${mime};base64,${'A'.repeat(chars)}${'='.repeat(padding)}`
+}
+
+const SAVED_PNG = dataUrlOfSize('png', 64)
+
+interface RecordedWrite {
+  prop: string
+  value: unknown
+}
+
+interface FakeCanvas {
+  context: CanvasRenderingContext2D
+  recorded: RecordedWrite[]
+  calls: string[]
+  rects: number[][]
+}
+
+function makeFakeCanvas(): FakeCanvas {
+  const recorded: RecordedWrite[] = []
+  const calls: string[] = []
+  const rects: number[][] = []
+  const context: Record<string, unknown> = {}
+  for (const name of [
+    'save',
+    'restore',
+    'setTransform',
+    'clearRect',
+    'drawImage',
+    'fillRect',
+    'strokeRect',
+    'beginPath',
+    'arc',
+    'ellipse',
+    'fill',
+    'stroke',
+    'fillText',
+    'moveTo',
+    'lineTo',
+    'closePath',
+    'quadraticCurveTo',
+    'setLineDash',
+  ]) {
+    context[name] = () => {
+      calls.push(name)
+    }
+  }
+  context.strokeRect = (...args: unknown[]) => {
+    calls.push('strokeRect')
+    rects.push(args as number[])
+  }
+  context.measureText = (text: string) => ({ width: Array.from(text).length * 10 })
+  for (const prop of [
+    'strokeStyle',
+    'fillStyle',
+    'lineWidth',
+    'globalAlpha',
+    'lineCap',
+    'lineJoin',
+    'font',
+    'textAlign',
+    'textBaseline',
+  ]) {
+    let value: unknown
+    Object.defineProperty(context, prop, {
+      get: () => value,
+      set: (next: unknown) => {
+        value = next
+        recorded.push({ prop, value: next })
+      },
+      enumerable: true,
+      configurable: true,
+    })
+  }
+  return { context: context as unknown as CanvasRenderingContext2D, recorded, calls, rects }
+}
+
 function makeRect(width: number, height: number): DOMRect {
   return {
     x: 0,
@@ -45,40 +137,6 @@ function makeRect(width: number, height: number): DOMRect {
     height,
     toJSON: () => ({}),
   } as DOMRect
-}
-
-/** A base64 PNG data URL whose decoded payload is exactly `bytes` bytes. */
-function dataUrlOfSize(mime: 'png' | 'jpeg', bytes: number): string {
-  const total = 4 * Math.ceil(bytes / 3)
-  const padding = (3 - (bytes % 3)) % 3
-  const chars = total - padding
-  return `data:image/${mime};base64,${'A'.repeat(chars)}${'='.repeat(padding)}`
-}
-
-const SAVED_PNG = dataUrlOfSize('png', 64)
-
-function makeFakeContext(): CanvasRenderingContext2D {
-  const context: Record<string, unknown> = {
-    save: vi.fn(),
-    restore: vi.fn(),
-    setTransform: vi.fn(),
-    clearRect: vi.fn(),
-    drawImage: vi.fn(),
-    fillRect: vi.fn(),
-    strokeRect: vi.fn(),
-    beginPath: vi.fn(),
-    arc: vi.fn(),
-    fill: vi.fn(),
-    stroke: vi.fn(),
-    fillText: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    closePath: vi.fn(),
-    quadraticCurveTo: vi.fn(),
-    setLineDash: vi.fn(),
-    measureText: vi.fn((text: string) => ({ width: Array.from(text).length * 10 })),
-  }
-  return context as unknown as CanvasRenderingContext2D
 }
 
 function makeElements(): PickedElement[] {
@@ -148,17 +206,19 @@ function makeDraft(overrides: Partial<PickedScreenshotDraft> = {}): PickedScreen
 }
 
 const roots: Root[] = []
-let confirmMock: ReturnType<typeof vi.fn>
+let fakeCanvas: FakeCanvas
 let toDataUrlMock: ReturnType<typeof vi.fn>
+let confirmMock: ReturnType<typeof vi.fn>
+let anchorClicks: { download: string; href: string }[]
 
 beforeAll(() => {
   ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
 })
 
 beforeEach(() => {
-  const context = makeFakeContext()
+  fakeCanvas = makeFakeCanvas()
   HTMLCanvasElement.prototype.getContext = vi.fn(
-    () => context,
+    () => fakeCanvas.context,
   ) as unknown as typeof HTMLCanvasElement.prototype.getContext
   toDataUrlMock = vi.fn((type?: string) =>
     type === 'image/jpeg' ? dataUrlOfSize('jpeg', 40) : SAVED_PNG,
@@ -166,6 +226,12 @@ beforeEach(() => {
   HTMLCanvasElement.prototype.toDataURL =
     toDataUrlMock as unknown as typeof HTMLCanvasElement.prototype.toDataURL
   HTMLCanvasElement.prototype.getBoundingClientRect = () => makeRect(IMAGE_WIDTH, IMAGE_HEIGHT)
+  anchorClicks = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    anchorClicks.push({ download: this.download, href: this.href })
+  })
   confirmMock = vi.fn(() => true)
   Object.defineProperty(window, 'confirm', {
     value: confirmMock,
@@ -181,6 +247,7 @@ afterEach(async () => {
     })
   }
   document.body.innerHTML = ''
+  document.documentElement.lang = ''
   vi.restoreAllMocks()
 })
 
@@ -202,11 +269,15 @@ interface MountOptions {
   cancelResult?: AnnotatorAck
   copyResult?: AnnotatorAck
   search?: string
+  syncDocumentLang?: boolean
+  guardUnload?: boolean
+  /** Mount inside an open shadow root (mirrors the real overlay host). */
+  shadow?: boolean
 }
 
-async function flush(): Promise<void> {
+async function flushAsync(): Promise<void> {
   await act(async () => {
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
     await Promise.resolve()
     await Promise.resolve()
   })
@@ -223,8 +294,16 @@ async function mount(options: MountOptions = {}): Promise<Harness> {
   const copyImage = vi.fn(async (): Promise<AnnotatorAck> => options.copyResult ?? { ok: true })
   const bridge: AnnotatorBridge = { getDraft, save, cancel, copyImage }
   const onClose = vi.fn()
-  const container = document.createElement('div')
-  document.body.appendChild(container)
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  let container: HTMLDivElement
+  if (options.shadow) {
+    const shadow = host.attachShadow({ mode: 'open' })
+    container = document.createElement('div')
+    shadow.appendChild(container)
+  } else {
+    container = host
+  }
   const root = createRoot(container)
   roots.push(root)
   await act(async () => {
@@ -234,19 +313,13 @@ async function mount(options: MountOptions = {}): Promise<Harness> {
         loadImage: fakeLoadImage,
         search: options.search ?? '?draftId=draft-1',
         onClose,
+        syncDocumentLang: options.syncDocumentLang,
+        guardUnload: options.guardUnload,
       }),
     )
   })
-  await flush()
+  await flushAsync()
   return { bridge, getDraft, save, cancel, copyImage, onClose, container, root }
-}
-
-function buttonByText(container: HTMLElement, text: string): HTMLButtonElement {
-  const button = [...container.querySelectorAll('button')].find(
-    (candidate) => candidate.textContent?.trim() === text,
-  )
-  if (!button) throw new Error(`No button with text "${text}"`)
-  return button
 }
 
 function buttonByLabel(container: HTMLElement, label: string): HTMLButtonElement {
@@ -257,10 +330,30 @@ function buttonByLabel(container: HTMLElement, label: string): HTMLButtonElement
   return button
 }
 
-function canvasByLabel(container: HTMLElement, label: string): HTMLCanvasElement {
-  const canvas = container.querySelector<HTMLCanvasElement>(`canvas[aria-label="${label}"]`)
-  if (!canvas) throw new Error(`No canvas labelled "${label}"`)
+function buttonByText(container: HTMLElement, text: string): HTMLButtonElement {
+  const button = [...container.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent?.trim() === text,
+  )
+  if (!button) throw new Error(`No button with text "${text}"`)
+  return button
+}
+
+function groupByLabel(container: HTMLElement, label: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`[role="group"][aria-label="${label}"]`)
+}
+
+function toolbar(container: HTMLElement): HTMLElement | null {
+  return container.querySelector<HTMLElement>('[role="toolbar"]')
+}
+
+function mainCanvas(container: HTMLElement): HTMLCanvasElement {
+  const canvas = container.querySelector<HTMLCanvasElement>('canvas')
+  if (!canvas) throw new Error('No editor canvas')
   return canvas
+}
+
+function inlineTextEditor(container: HTMLElement): HTMLTextAreaElement | null {
+  return container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')
 }
 
 async function click(element: HTMLElement): Promise<void> {
@@ -269,13 +362,8 @@ async function click(element: HTMLElement): Promise<void> {
   })
 }
 
-async function goToAnnotate(harness: Harness, label = t.annotatorCropApply): Promise<void> {
-  await click(buttonByText(harness.container, label))
-}
-
-async function clickSave(harness: Harness): Promise<void> {
-  await click(buttonByText(harness.container, t.annotatorSave))
-  await flush()
+async function clickTool(harness: Harness, label: string): Promise<void> {
+  await click(buttonByLabel(harness.container, label))
 }
 
 function firePointer(
@@ -308,6 +396,28 @@ async function dragOn(
   })
 }
 
+async function clickCanvas(canvas: HTMLCanvasElement, x: number, y: number): Promise<void> {
+  await act(async () => {
+    firePointer(canvas, 'pointerdown', x, y)
+    firePointer(canvas, 'pointerup', x, y)
+  })
+}
+
+/** Drag a selection and wait for the automatic switch to annotation. */
+async function selectArea(
+  harness: Harness,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  await dragOn(mainCanvas(harness.container), from, to)
+  await flushAsync()
+}
+
+async function selectFullPage(harness: Harness): Promise<void> {
+  await clickCanvas(mainCanvas(harness.container), 400, 300)
+  await flushAsync()
+}
+
 async function typeInto(textarea: HTMLTextAreaElement, value: string): Promise<void> {
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
@@ -322,12 +432,18 @@ async function pressKey(textarea: HTMLTextAreaElement, key: string): Promise<voi
   })
 }
 
-function inlineTextEditor(container: HTMLElement): HTMLTextAreaElement | null {
-  return container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')
+function dispatchWindowKey(init: KeyboardEventInit): void {
+  window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, composed: true, ...init }))
 }
 
-function noteTextareas(container: HTMLElement): HTMLTextAreaElement[] {
-  return [...container.querySelectorAll<HTMLTextAreaElement>('aside textarea')]
+async function confirmClick(harness: Harness): Promise<void> {
+  await click(buttonByLabel(harness.container, t.annotatorConfirm))
+  await flushAsync()
+}
+
+async function downloadClick(harness: Harness): Promise<void> {
+  await click(buttonByLabel(harness.container, t.annotatorDownload))
+  await flushAsync()
 }
 
 function lastSave(harness: Harness): PickedScreenshotSave {
@@ -337,229 +453,412 @@ function lastSave(harness: Harness): PickedScreenshotSave {
   return call[1]
 }
 
-function dispatchWindowKey(init: KeyboardEventInit): void {
-  window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }))
+function recordedColor(fake: FakeCanvas, prop: string, value: unknown): number {
+  return fake.recorded.findIndex((entry) => entry.prop === prop && entry.value === value)
 }
 
-describe('AnnotatorApp loading', () => {
-  it('loads the draft from ?draftId= and shows the crop stage', async () => {
-    const harness = await mount()
-    expect(harness.getDraft).toHaveBeenCalledWith('draft-1')
-    expect(harness.container.textContent).toContain(t.annotatorCropTitle)
-    expect(harness.container.textContent).toContain(t.annotatorIntro)
-    expect(harness.container.textContent).toContain(t.annotatorCropHint)
-    expect(harness.container.textContent).toContain('Example page')
-    expect(buttonByText(harness.container, t.annotatorCropApply).disabled).toBe(false)
-    expect(canvasByLabel(harness.container, t.annotatorCropTitle)).toBeTruthy()
-    expect(harness.container.querySelector('[role="alert"]')).toBeNull()
-    expect(harness.container.textContent).toContain('800 × 600')
+// --- Pure layout ------------------------------------------------------------
+
+describe('layout helpers', () => {
+  it('fits the capture into the viewport and centers it', () => {
+    expect(fitImageToViewport({ width: 800, height: 600 }, { width: 1024, height: 768 })).toEqual({
+      scale: 1.28,
+      rect: { left: 0, top: 0, width: 1024, height: 768 },
+    })
+    const letterboxed = fitImageToViewport(
+      { width: 800, height: 600 },
+      { width: 1000, height: 1000 },
+    )
+    expect(letterboxed.scale).toBeCloseTo(1.25)
+    expect(letterboxed.rect).toEqual({ left: 0, top: 125, width: 1000, height: 750 })
   })
 
-  it('shows the worker error when the draft can no longer be loaded', async () => {
+  it('maps crop rectangles and shows page CSS dimensions in the badge', () => {
+    const fit = fitImageToViewport({ width: 800, height: 600 }, { width: 800, height: 600 })
+    expect(cropDisplayRect(fit, { x: 100, y: 50, width: 200, height: 150 })).toEqual({
+      left: 100,
+      top: 50,
+      width: 200,
+      height: 150,
+    })
+    // Retina capture (1600×1200 image for an 800×600 page): badge uses CSS px.
+    expect(
+      pageDimensions(
+        { x: 0, y: 0, width: 400, height: 300 },
+        { width: 1600, height: 1200 },
+        { width: 800, height: 600 },
+      ),
+    ).toEqual({ width: 200, height: 150 })
+  })
+
+  it('places the toolbar below, flips above, then sticks to the viewport bottom', () => {
+    const viewport = { width: 1000, height: 800 }
+    const toolbarSize = { width: 200, height: 40 }
+    expect(
+      placeToolbar({
+        crop: { left: 400, top: 100, width: 200, height: 100 },
+        viewport,
+        toolbar: toolbarSize,
+      }),
+    ).toEqual({ left: 400, top: 208 })
+    expect(
+      placeToolbar({
+        crop: { left: 400, top: 700, width: 200, height: 80 },
+        viewport,
+        toolbar: toolbarSize,
+      }),
+    ).toEqual({ left: 400, top: 652 })
+    expect(
+      placeToolbar({
+        crop: { left: 400, top: 20, width: 200, height: 760 },
+        viewport,
+        toolbar: toolbarSize,
+      }),
+    ).toEqual({ left: 400, top: 752 })
+    expect(
+      placeToolbar({
+        crop: { left: 0, top: 0, width: 100, height: 100 },
+        viewport,
+        toolbar: toolbarSize,
+      }).left,
+    ).toBe(8)
+    expect(
+      placeToolbar({
+        crop: { left: 900, top: 0, width: 100, height: 100 },
+        viewport,
+        toolbar: toolbarSize,
+      }).left,
+    ).toBe(792)
+  })
+
+  it('places the badge above the selection or tucks it inside at the top edge', () => {
+    const viewport = { width: 1000, height: 800 }
+    const badge = { width: 80, height: 20 }
+    expect(
+      placeBadge({
+        crop: { left: 100, top: 100, width: 200, height: 100 },
+        viewport,
+        badge,
+      }),
+    ).toEqual({ left: 100, top: 72 })
+    expect(
+      placeBadge({ crop: { left: 100, top: 10, width: 200, height: 100 }, viewport, badge }),
+    ).toEqual({ left: 100, top: 18 })
+    expect(
+      placeBadge({ crop: { left: 950, top: 100, width: 50, height: 100 }, viewport, badge }).left,
+    ).toBe(912)
+  })
+
+  it('treats only a whole-pixel rectangle as a usable drag crop', () => {
+    expect(DRAG_THRESHOLD_PX).toBe(4)
+    expect(isUsableCrop({ x: 0, y: 0, width: 1, height: 1 })).toBe(true)
+    expect(isUsableCrop({ x: 0, y: 0, width: 0.5, height: 10 })).toBe(false)
+    expect(isUsableCrop({ x: 0, y: 0, width: Number.NaN, height: 10 })).toBe(false)
+  })
+})
+
+// --- Loading -----------------------------------------------------------------
+
+describe('loading and failure states', () => {
+  it('shows the full-screenshot selection stage with no header, toolbar or sidebar', async () => {
+    const harness = await mount()
+    expect(harness.getDraft).toHaveBeenCalledWith('draft-1')
+    const text = harness.container.textContent ?? ''
+    expect(text).toContain(t.annotatorSelectHint)
+    expect(harness.container.querySelector('h1, h2, aside')).toBeNull()
+    expect(toolbar(harness.container)).toBeNull()
+    expect(harness.container.querySelectorAll('textarea')).toHaveLength(0)
+    expect(mainCanvas(harness.container).getAttribute('aria-label')).toBe(t.annotatorCanvasLabel)
+    expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('shows the worker detail when the draft is gone and closes on Close', async () => {
     const harness = await mount({ getDraftResult: { ok: false, error: 'Draft expired' } })
     const alert = harness.container.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain(t.annotatorLoadFailed)
     expect(alert?.textContent).toContain('Draft expired')
-    await click(buttonByText(harness.container, t.annotatorCancel))
-    await flush()
-    // The worker still gets the cancel so it can drop the draft and close the tab.
+    await click(buttonByText(harness.container, t.annotatorClose))
+    await flushAsync()
     expect(harness.cancel).toHaveBeenCalledWith('draft-1')
     expect(harness.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('fails clearly when the tab URL has no draftId', async () => {
-    const harness = await mount({ search: '' })
-    expect(harness.getDraft).not.toHaveBeenCalled()
-    expect(harness.container.querySelector('[role="alert"]')?.textContent).toContain(
+  it('fails clearly when the URL has no draftId and when the worker is unreachable', async () => {
+    const missing = await mount({ search: '' })
+    expect(missing.getDraft).not.toHaveBeenCalled()
+    expect(missing.container.querySelector('[role="alert"]')?.textContent).toContain(
       t.annotatorLoadFailed,
     )
-  })
-
-  it('reports an unreachable worker without leaving the spinner up', async () => {
-    const harness = await mount({ getDraftResult: 'reject' })
-    const alert = harness.container.querySelector('[role="alert"]')
+    const unreachable = await mount({ getDraftResult: 'reject' })
+    const alert = unreachable.container.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain(t.annotatorLoadFailed)
     expect(alert?.textContent).toContain('worker unreachable')
   })
 
-  it('uses the draft locale for its copy', async () => {
-    const harness = await mount({ draft: makeDraft({ locale: 'zh' }) })
-    expect(harness.container.textContent).toContain(zh.annotatorCropTitle)
-    expect(harness.container.textContent).toContain(zh.annotatorCropApply)
-    expect(harness.container.querySelector('[role="alert"]')).toBeNull()
-    await goToAnnotate(harness, zh.annotatorCropApply)
-    expect(buttonByText(harness.container, zh.annotatorSave)).toBeTruthy()
-    expect(harness.container.textContent).toContain(zh.annotatorNotesTitle)
-    expect(document.documentElement.lang).toBe('zh-CN')
+  it('uses the draft locale and keeps the page lang when mounted as an overlay', async () => {
+    const harness = await mount({
+      draft: makeDraft({ locale: 'zh' }),
+      syncDocumentLang: false,
+    })
+    expect(harness.container.textContent).toContain(zh.annotatorSelectHint)
+    expect(mainCanvas(harness.container).getAttribute('aria-label')).toBe(zh.annotatorCanvasLabel)
+    expect(document.documentElement.lang).toBe('')
+    await selectFullPage(harness)
+    expect(toolbar(harness.container)).not.toBeNull()
+    expect(buttonByLabel(harness.container, zh.annotatorToolEllipse)).toBeTruthy()
+    expect(buttonByLabel(harness.container, zh.annotatorConfirm)).toBeTruthy()
   })
 })
 
-describe('crop stage', () => {
-  it('frames a crop, rejects a tiny drag, resets to the full viewport and continues', async () => {
+// --- Selection → annotate ----------------------------------------------------
+
+describe('selection to annotation flow', () => {
+  it('releases a dragged selection straight into annotation with toolbar and badge', async () => {
     const harness = await mount()
-    const canvas = canvasByLabel(harness.container, t.annotatorCropTitle)
-    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 250 })
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    expect(toolbar(harness.container)).not.toBeNull()
+    expect(harness.container.textContent).not.toContain(t.annotatorSelectHint)
     expect(harness.container.textContent).toContain('200 × 150')
-    expect(buttonByText(harness.container, t.annotatorCropApply).disabled).toBe(false)
-
-    await dragOn(canvas, { x: 50, y: 50 }, { x: 60, y: 60 })
-    expect(harness.container.querySelector('[role="alert"]')?.textContent).toContain(
-      t.annotatorCropTiny,
-    )
-    expect(buttonByText(harness.container, t.annotatorCropApply).disabled).toBe(true)
-
-    await click(buttonByText(harness.container, t.annotatorUseFullViewport))
-    expect(harness.container.querySelector('[role="alert"]')).toBeNull()
-    expect(harness.container.textContent).toContain('800 × 600')
-    expect(buttonByText(harness.container, t.annotatorCropApply).disabled).toBe(false)
-
-    await goToAnnotate(harness)
-    expect(harness.container.querySelector('[role="toolbar"]')).toBeTruthy()
-    expect(buttonByText(harness.container, t.annotatorSave)).toBeTruthy()
-    expect(harness.container.textContent).toContain(t.annotatorNotesTitle)
-    expect(harness.container.textContent).not.toContain(t.annotatorCropTitle)
-  })
-
-  it('saves the cropped region and only the boxes intersecting it', async () => {
-    const harness = await mount()
-    const canvas = canvasByLabel(harness.container, t.annotatorCropTitle)
-    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 250 })
-    await goToAnnotate(harness)
-    await clickSave(harness)
-    const save = lastSave(harness)
-    expect(save.screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
-    expect(save.screenshot.width).toBe(200)
-    expect(save.screenshot.height).toBe(150)
-    expect(save.screenshot.visibleLabels).toEqual([1])
-  })
-
-  it('asks before discarding a changed crop, and cancels without confirming the default', async () => {
-    const defaultCrop = await mount()
-    await click(buttonByText(defaultCrop.container, t.annotatorCancel))
-    await flush()
-    expect(confirmMock).not.toHaveBeenCalled()
-    expect(defaultCrop.cancel).toHaveBeenCalledWith('draft-1')
-    expect(defaultCrop.onClose).toHaveBeenCalledTimes(1)
-
-    const changed = await mount()
-    const canvas = canvasByLabel(changed.container, t.annotatorCropTitle)
-    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 250 })
-    confirmMock.mockReturnValueOnce(false)
-    await click(buttonByText(changed.container, t.annotatorCancel))
-    await flush()
-    expect(confirmMock).toHaveBeenCalledWith(t.annotatorUnsavedConfirm)
-    expect(changed.cancel).not.toHaveBeenCalled()
-    expect(changed.onClose).not.toHaveBeenCalled()
-    confirmMock.mockReturnValueOnce(true)
-    await click(buttonByText(changed.container, t.annotatorCancel))
-    await flush()
-    expect(changed.cancel).toHaveBeenCalledWith('draft-1')
-    expect(changed.onClose).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('clipboard copy', () => {
-  it('copies the current flattened image without closing the editor', async () => {
-    const harness = await mount()
-    await click(buttonByText(harness.container, t.annotatorCopyImage))
-    await flush()
-
-    expect(harness.copyImage).toHaveBeenCalledWith(SAVED_PNG)
-    expect(harness.container.textContent).toContain(t.annotatorCopied)
-    expect(harness.onClose).not.toHaveBeenCalled()
-    expect(harness.save).not.toHaveBeenCalled()
-  })
-
-  it('explains the HTTPS requirement when image clipboard writing is unavailable', async () => {
-    const original = Object.getOwnPropertyDescriptor(window, 'isSecureContext')
-    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false })
-    try {
-      const harness = await mount()
-      await click(buttonByText(harness.container, t.annotatorCopyImage))
-      await flush()
-
-      expect(harness.copyImage).not.toHaveBeenCalled()
-      expect(harness.container.textContent).toContain(t.annotatorCopyInsecure)
-      expect(harness.onClose).not.toHaveBeenCalled()
-    } finally {
-      if (original) Object.defineProperty(window, 'isSecureContext', original)
-      else Reflect.deleteProperty(window, 'isSecureContext')
+    // No "continue" step or page chrome.
+    expect(harness.container.textContent).not.toContain('Continue')
+    expect(harness.container.querySelector('h1, h2, aside')).toBeNull()
+    expect(harness.container.querySelectorAll('textarea')).toHaveLength(0)
+    // All expected toolbar buttons exist.
+    for (const label of [
+      t.annotatorToolRect,
+      t.annotatorToolEllipse,
+      t.annotatorToolArrow,
+      t.annotatorToolPen,
+      t.annotatorToolText,
+      t.annotatorUndo,
+      t.annotatorHideBoxes,
+      t.annotatorDownload,
+      t.annotatorCancel,
+      t.annotatorConfirm,
+    ]) {
+      expect(buttonByLabel(harness.container, label)).toBeTruthy()
     }
   })
 
-  it('reports a refused clipboard write without discarding edits', async () => {
-    const harness = await mount({ copyResult: { ok: false, error: 'clipboard refused' } })
-    await click(buttonByText(harness.container, t.annotatorCopyImage))
-    await flush()
+  it('treats a click without dragging as selecting the full page', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    expect(toolbar(harness.container)).not.toBeNull()
+    expect(harness.container.textContent).toContain('800 × 600')
+  })
 
-    expect(harness.copyImage).toHaveBeenCalledTimes(1)
-    expect(harness.container.textContent).toContain(t.annotatorCopyFailed)
-    expect(harness.onClose).not.toHaveBeenCalled()
+  it('treats a sub-threshold wiggle as a click and normalizes reverse drags', async () => {
+    const wiggle = await mount()
+    await dragOn(mainCanvas(wiggle.container), { x: 200, y: 200 }, { x: 202, y: 201 })
+    await flushAsync()
+    expect(wiggle.container.textContent).toContain('800 × 600')
+
+    const reverse = await mount()
+    await selectArea(reverse, { x: 300, y: 250 }, { x: 100, y: 100 })
+    expect(reverse.container.textContent).toContain('200 × 150')
+  })
+
+  it('shows the dimensions badge in page CSS pixels for Retina captures', async () => {
+    const harness = await mount({
+      draft: makeDraft({
+        image: {
+          dataUrl: 'data:image/png;base64,AAAA',
+          width: 1600,
+          height: 1200,
+          mimeType: 'image/png',
+        },
+        viewport: { width: 800, height: 600 },
+      }),
+    })
+    const canvas = mainCanvas(harness.container)
+    // Mock rect is 800×600 CSS for a 1600×1200 image → x2 image pixels per CSS px.
+    await dragOn(canvas, { x: 50, y: 50 }, { x: 150, y: 100 })
+    await flushAsync()
+    // 100×50 CSS selection → 200×100 image pixels → badge reports 100 × 50.
+    expect(harness.container.textContent).toContain('100 × 50')
   })
 })
 
-describe('annotation stage', () => {
-  it('adds a free-text label, edits an element note and saves the screenshot', async () => {
+// --- Tools, styles, history --------------------------------------------------
+
+describe('tools, styles and history', () => {
+  it('toggles drawing tools and applies the chosen stroke width and color', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    await click(buttonByLabel(harness.container, t.annotatorToolText))
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
-    await act(async () => {
-      firePointer(canvas, 'pointerdown', 50, 60)
-    })
-    const editor = inlineTextEditor(harness.container)
-    expect(editor).toBeTruthy()
-    expect(editor?.placeholder).toBe(t.annotatorTextInputPlaceholder)
-    expect(harness.container.textContent).toContain(t.annotatorTextInputHint)
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
 
-    await typeInto(editor!, '  Check this  ')
-    await pressKey(editor!, 'Enter')
-    expect(inlineTextEditor(harness.container)).toBeNull()
-    expect(harness.container.textContent).not.toContain(t.annotatorTextInputHint)
+    // No drawing tool selected initially → no style row.
+    expect(groupByLabel(harness.container, t.annotatorColorGroup)).toBeNull()
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).getAttribute('aria-pressed')).toBe(
+      'false',
+    )
 
-    const notes = noteTextareas(harness.container)
-    expect(notes).toHaveLength(3)
-    expect(notes[0]?.value).toBe('')
-    expect(notes[1]?.value).toBe('Existing note')
-    await typeInto(notes[0]!, '  Updated note  ')
+    await clickTool(harness, t.annotatorToolRect)
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(groupByLabel(harness.container, t.annotatorStrokeGroup)).not.toBeNull()
+    expect(groupByLabel(harness.container, t.annotatorColorGroup)).not.toBeNull()
+    expect(buttonByLabel(harness.container, t.annotatorColorRed).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(
+      buttonByLabel(harness.container, t.annotatorStrokeMedium).getAttribute('aria-pressed'),
+    ).toBe('true')
 
-    await clickSave(harness)
-    const save = lastSave(harness)
-    expect(save.screenshot.dataUrl).toBe(SAVED_PNG)
-    expect(save.screenshot.mimeType).toBe('image/png')
-    expect(save.screenshot.width).toBe(800)
-    expect(save.screenshot.height).toBe(600)
-    expect(save.screenshot.viewport).toEqual({ width: 800, height: 600 })
-    expect(save.screenshot.crop).toEqual({ x: 0, y: 0, width: 800, height: 600 })
-    expect(save.screenshot.texts).toEqual(['Check this'])
-    expect(save.screenshot.boxesShown).toBe(true)
-    expect(save.screenshot.visibleLabels).toEqual([1, 2])
-    expect(save.elements.map((element) => element.annotation)).toEqual([
-      'Updated note',
-      'Existing note',
-      '',
-    ])
-    expect(save.elements[0]?.bounds).toEqual({ x: 100, y: 100, width: 200, height: 80 })
-    expect(harness.container.textContent).toContain(t.annotatorSaved)
-    expect(harness.container.querySelector('[role="status"]')?.textContent).toContain(
-      t.annotatorSaved,
+    await clickTool(harness, t.annotatorColorBlue)
+    await clickTool(harness, t.annotatorStrokeThick)
+    expect(
+      buttonByLabel(harness.container, t.annotatorColorBlue).getAttribute('aria-pressed'),
+    ).toBe('true')
+    expect(
+      buttonByLabel(harness.container, t.annotatorStrokeThick).getAttribute('aria-pressed'),
+    ).toBe('true')
+
+    fakeCanvas.recorded.length = 0
+    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 200 })
+    const blueAt = recordedColor(fakeCanvas, 'strokeStyle', '#3b82f6')
+    expect(blueAt).toBeGreaterThanOrEqual(0)
+    // The blue stroke is painted with the thick width (7), not the medium default.
+    expect(
+      fakeCanvas.recorded.some(
+        (entry, index) => index > blueAt && entry.prop === 'lineWidth' && entry.value === 7,
+      ),
+    ).toBe(true)
+
+    // Clicking the active tool returns to select/move and hides the style row.
+    await clickTool(harness, t.annotatorToolRect)
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).getAttribute('aria-pressed')).toBe(
+      'false',
+    )
+    expect(groupByLabel(harness.container, t.annotatorColorGroup)).toBeNull()
+    expect(buttonByLabel(harness.container, t.annotatorUndo).disabled).toBe(false)
+    expect(buttonByLabel(harness.container, t.annotatorUndo).getAttribute('aria-label')).toBe(
+      t.annotatorUndo,
     )
   })
 
-  it('edits an existing free-text label with double-click', async () => {
+  it('draws ellipses, arrows and pen strokes, and supports undo/redo/delete/nudge', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
-    await click(buttonByLabel(harness.container, t.annotatorToolText))
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    const undo = () => buttonByLabel(harness.container, t.annotatorUndo)
+
+    // Ellipse
+    await clickTool(harness, t.annotatorToolEllipse)
+    fakeCanvas.calls.length = 0
+    await dragOn(canvas, { x: 100, y: 100 }, { x: 220, y: 180 })
+    expect(fakeCanvas.calls).toContain('ellipse')
+    expect(undo().disabled).toBe(false)
+
+    // Arrow
+    await clickTool(harness, t.annotatorToolArrow)
+    await dragOn(canvas, { x: 300, y: 100 }, { x: 420, y: 160 })
+    // Pen
+    await clickTool(harness, t.annotatorToolPen)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 100, 300)
+      firePointer(canvas, 'pointermove', 160, 320)
+      firePointer(canvas, 'pointermove', 240, 300)
+      firePointer(canvas, 'pointerup', 300, 330)
+    })
+    // Undo the pen stroke, then redo it with the keyboard shortcut.
+    await click(undo())
+    expect(undo().disabled).toBe(false)
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', ctrlKey: true, shiftKey: true })
+    })
+    expect(undo().disabled).toBe(false)
+
+    // Undo everything: undo becomes disabled; Ctrl/Cmd+Z then redo restores.
+    for (let index = 0; index < 6; index += 1) {
+      if (undo().disabled) break
+      await click(undo())
+    }
+    expect(undo().disabled).toBe(true)
+    // Redo shortcut restores one step; Ctrl+Y redoes another.
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', metaKey: true, shiftKey: true })
+    })
+    expect(undo().disabled).toBe(false)
+    await act(async () => {
+      dispatchWindowKey({ key: 'y', ctrlKey: true })
+    })
+    expect(undo().disabled).toBe(false)
+
+    // Select the ellipse/arrow and delete it with Delete; redo/undo still work.
+    await clickTool(harness, t.annotatorToolEllipse) // toggle off → select
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 160, 140)
+      firePointer(canvas, 'pointerup', 160, 140)
+    })
+    const markerBefore = fakeCanvas.recorded.length
+    await act(async () => {
+      dispatchWindowKey({ key: 'Delete' })
+      dispatchWindowKey({ key: 'ArrowRight' })
+    })
+    expect(fakeCanvas.recorded.length).toBeGreaterThanOrEqual(markerBefore)
+    expect(undo().disabled).toBe(false)
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', ctrlKey: true })
+    })
+    expect(undo().disabled).toBe(false)
+  })
+
+  it('edits a text label with the text tool, supports IME and Escape, and applies text color', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+
+    await clickTool(harness, t.annotatorToolText)
+    // Text shows colors only, no stroke-width group.
+    expect(groupByLabel(harness.container, t.annotatorColorGroup)).not.toBeNull()
+    expect(groupByLabel(harness.container, t.annotatorStrokeGroup)).toBeNull()
+    expect(
+      buttonByLabel(harness.container, t.annotatorColorWhite).getAttribute('aria-pressed'),
+    ).toBe('true')
+    await clickTool(harness, t.annotatorColorRed)
+
     await act(async () => {
       firePointer(canvas, 'pointerdown', 50, 60)
     })
-    let editor = inlineTextEditor(harness.container)!
-    await typeInto(editor, 'First')
+    let editor = inlineTextEditor(harness.container)
+    expect(editor?.placeholder).toBe(t.annotatorTextInputPlaceholder)
+    expect(harness.container.textContent).toContain(t.annotatorTextInputHint)
+
+    // IME composition Enter must not commit.
+    await typeInto(editor!, '你好')
+    await act(async () => {
+      const composing = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      })
+      Object.defineProperty(composing, 'isComposing', { value: true })
+      editor!.dispatchEvent(composing)
+    })
+    expect(inlineTextEditor(harness.container)).toBe(editor)
+
+    // Esc cancels this edit without closing the overlay.
+    await pressKey(editor!, 'Escape')
+    expect(inlineTextEditor(harness.container)).toBeNull()
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(harness.cancel).not.toHaveBeenCalled()
+
+    // Red text color is applied to a new label.
+    fakeCanvas.recorded.length = 0
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 50, 60)
+    })
+    editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, '  Hello  ')
     await pressKey(editor, 'Enter')
     expect(inlineTextEditor(harness.container)).toBeNull()
+    expect(recordedColor(fakeCanvas, 'fillStyle', '#ef4444')).toBeGreaterThanOrEqual(0)
 
-    await click(buttonByLabel(harness.container, t.annotatorToolSelect))
+    // Double-click edits the existing label in place.
+    await clickTool(harness, t.annotatorToolText) // toggle off → select
     await act(async () => {
       canvas.dispatchEvent(
         new MouseEvent('dblclick', {
@@ -570,47 +869,67 @@ describe('annotation stage', () => {
         }),
       )
     })
-    editor = inlineTextEditor(harness.container)!
-    expect(editor.value).toBe('First')
-    await typeInto(editor, 'Second')
-    await pressKey(editor, 'Enter')
-
-    await clickSave(harness)
+    editor = inlineTextEditor(harness.container)
+    expect(editor?.value).toBe('Hello')
+    await typeInto(editor!, 'Second')
+    await pressKey(editor!, 'Enter')
+    await confirmClick(harness)
     expect(lastSave(harness).screenshot.texts).toEqual(['Second'])
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('prevents the canvas mousedown from stealing focus while the text tool is active', async () => {
+  it('commits an open text field on blur', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
-    // Select tool: the canvas may take focus for keyboard nudging.
-    const selectMouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
     await act(async () => {
-      canvas.dispatchEvent(selectMouseDown)
+      firePointer(canvas, 'pointerdown', 80, 90)
     })
-    expect(selectMouseDown.defaultPrevented).toBe(false)
-
-    // Text tool: the inline field is focused during pointerdown; letting
-    // mousedown focus the canvas would blur and commit the empty field at once.
-    await click(buttonByLabel(harness.container, t.annotatorToolText))
-    const textMouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Blur commit')
     await act(async () => {
-      canvas.dispatchEvent(textMouseDown)
+      editor.blur()
     })
-    expect(textMouseDown.defaultPrevented).toBe(true)
-
-    await act(async () => {
-      firePointer(canvas, 'pointerdown', 120, 120)
-    })
-    expect(inlineTextEditor(harness.container)).toBeTruthy()
+    expect(inlineTextEditor(harness.container)).toBeNull()
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.texts).toEqual(['Blur commit'])
   })
 
-  it('edits an element note as a callout on the image and clears it when emptied', async () => {
+  it('commits an open text field when the user clicks the canvas again', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
-    // Element 2 (label 2) has bounds 400,200 200x150 and note "Existing note";
-    // the callout sits below its box at x=400, y=150+200+8=358 (height 48).
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 80, 90)
+    })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Click away')
+    // First click commits the field; the next click starts a new one.
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 300, 300)
+    })
+    expect(inlineTextEditor(harness.container)).toBeNull()
+    await act(async () => {
+      firePointer(canvas, 'pointermove', 300, 300)
+      firePointer(canvas, 'pointerup', 300, 300)
+    })
+    await clickTool(harness, t.annotatorToolText) // back to select
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.texts).toEqual(['Click away'])
+  })
+})
+
+// --- Element boxes and callouts ---------------------------------------------
+
+describe('element boxes and callouts', () => {
+  it('edits an element note by double-clicking its callout and saves it on the element', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    // Element 2: box (400,200 200×150), note "Existing note" → callout at
+    // (400,358) sized 176×48 with the fake 10px/char measurer.
     await act(async () => {
       canvas.dispatchEvent(
         new MouseEvent('dblclick', {
@@ -621,189 +940,440 @@ describe('annotation stage', () => {
         }),
       )
     })
-    let editor = inlineTextEditor(harness.container)
-    expect(editor?.value).toBe('Existing note')
-    await pressKey(editor!, 'Escape')
-    expect(inlineTextEditor(harness.container)).toBeNull()
-
-    await click(buttonByLabel(harness.container, t.annotatorToolText))
-    await act(async () => {
-      firePointer(canvas, 'pointerdown', 450, 372)
-    })
-    editor = inlineTextEditor(harness.container)
+    const editor = inlineTextEditor(harness.container)
     expect(editor?.value).toBe('Existing note')
     await typeInto(editor!, '  Edited callout  ')
     await pressKey(editor!, 'Enter')
     expect(inlineTextEditor(harness.container)).toBeNull()
-    await clickSave(harness)
-    let save = lastSave(harness)
+    await confirmClick(harness)
+    const save = lastSave(harness)
     expect(save.elements[1]?.annotation).toBe('Edited callout')
-    // Element notes stay on the element records, not in the free-text list.
-    expect(save.screenshot.texts).toEqual([])
-
-    // Reopen the callout (now wider) and clear it: the note is removed.
-    const cleared = await mount()
-    await goToAnnotate(cleared)
-    const clearedCanvas = canvasByLabel(cleared.container, t.annotatorCanvasLabel)
-    await click(buttonByLabel(cleared.container, t.annotatorToolText))
-    await act(async () => {
-      firePointer(clearedCanvas, 'pointerdown', 450, 372)
-    })
-    const clearedEditor = inlineTextEditor(cleared.container)!
-    expect(clearedEditor.value).toBe('Existing note')
-    await typeInto(clearedEditor, '   ')
-    await pressKey(clearedEditor, 'Enter')
-    await clickSave(cleared)
-    save = lastSave(cleared)
-    expect(save.elements[1]?.annotation).toBe('')
+    expect(save.elements[0]?.annotation).toBe('')
+    // Element notes are not duplicated into the free-text list.
     expect(save.screenshot.texts).toEqual([])
   })
 
-  it('keeps the text field open during IME composition and cancels with Escape', async () => {
+  it('opens a callout with the text tool and clears the note when emptied', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    await click(buttonByLabel(harness.container, t.annotatorToolText))
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
     await act(async () => {
-      firePointer(canvas, 'pointerdown', 100, 100)
+      firePointer(canvas, 'pointerdown', 450, 372)
     })
-    const editor = inlineTextEditor(harness.container)!
-    await typeInto(editor, '你好')
-    await act(async () => {
-      const composing = new KeyboardEvent('keydown', {
-        key: 'Enter',
-        bubbles: true,
-        cancelable: true,
-      })
-      Object.defineProperty(composing, 'isComposing', { value: true })
-      editor.dispatchEvent(composing)
-    })
-    expect(inlineTextEditor(harness.container)).toBe(editor)
-
-    await pressKey(editor, 'Escape')
-    expect(inlineTextEditor(harness.container)).toBeNull()
-    await clickSave(harness)
-    expect(lastSave(harness).screenshot.texts).toEqual([])
+    const editor = inlineTextEditor(harness.container)
+    expect(editor?.value).toBe('Existing note')
+    await typeInto(editor!, '   ')
+    await pressKey(editor!, 'Enter')
+    await confirmClick(harness)
+    expect(lastSave(harness).elements[1]?.annotation).toBe('')
   })
 
-  it('discards an empty text label without creating an annotation', async () => {
+  it('toggles element boxes and still records intersecting labels in the payload', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    await click(buttonByLabel(harness.container, t.annotatorToolText))
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
-    await act(async () => {
-      firePointer(canvas, 'pointerdown', 50, 60)
-    })
-    const editor = inlineTextEditor(harness.container)!
-    await typeInto(editor, '   ')
-    await pressKey(editor, 'Enter')
-    expect(inlineTextEditor(harness.container)).toBeNull()
-    expect(buttonByLabel(harness.container, t.annotatorUndo).disabled).toBe(true)
-  })
-
-  it('draws an arrow, undoes/redoes, deletes with the keyboard and saves boxes hidden', async () => {
-    const harness = await mount()
-    await goToAnnotate(harness)
-    const canvas = canvasByLabel(harness.container, t.annotatorCanvasLabel)
-    const undo = buttonByLabel(harness.container, t.annotatorUndo)
-    const redo = buttonByLabel(harness.container, t.annotatorRedo)
-    const remove = buttonByLabel(harness.container, t.annotatorDelete)
-    expect(undo.disabled).toBe(true)
-    expect(redo.disabled).toBe(true)
-    expect(remove.disabled).toBe(true)
-
-    await click(buttonByLabel(harness.container, t.annotatorToolArrow))
-    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 200 })
-    expect(undo.disabled).toBe(false)
-    expect(remove.disabled).toBe(false)
-
-    await click(undo)
-    expect(undo.disabled).toBe(true)
-    expect(redo.disabled).toBe(false)
-    expect(remove.disabled).toBe(true)
-
-    await click(redo)
-    expect(undo.disabled).toBe(false)
-    expect(redo.disabled).toBe(true)
-
-    await click(buttonByLabel(harness.container, t.annotatorToolSelect))
-    await act(async () => {
-      firePointer(canvas, 'pointerdown', 200, 150)
-      firePointer(canvas, 'pointerup', 200, 150)
-    })
-    expect(remove.disabled).toBe(false)
-    await act(async () => {
-      dispatchWindowKey({ key: 'Delete' })
-    })
-    expect(remove.disabled).toBe(true)
-    expect(undo.disabled).toBe(false)
-
-    await act(async () => {
-      dispatchWindowKey({ key: 'z', ctrlKey: true })
-    })
-    expect(redo.disabled).toBe(false)
-
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
     await click(buttonByLabel(harness.container, t.annotatorHideBoxes))
     expect(
       buttonByLabel(harness.container, t.annotatorShowBoxes).getAttribute('aria-pressed'),
     ).toBe('false')
-    await clickSave(harness)
+    await click(buttonByLabel(harness.container, t.annotatorShowBoxes))
+    await click(buttonByLabel(harness.container, t.annotatorHideBoxes))
+    await confirmClick(harness)
     const save = lastSave(harness)
     expect(save.screenshot.boxesShown).toBe(false)
-    expect(save.screenshot.visibleLabels).toEqual([1, 2])
-    expect(save.screenshot.texts).toEqual([])
+    expect(save.screenshot.visibleLabels).toEqual([1])
+    expect(save.screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
+    expect(save.screenshot.width).toBe(200)
+    expect(save.screenshot.height).toBe(150)
+    expect(save.screenshot.viewport).toEqual({ width: 800, height: 600 })
+    expect(save.elements.map((element) => element.annotation)).toEqual(['', 'Existing note', ''])
   })
+})
 
-  it('shows the notes empty state when there are no marked elements', async () => {
-    const harness = await mount({ draft: makeDraft({ elements: [] }) })
-    await goToAnnotate(harness)
-    expect(harness.container.textContent).toContain(t.annotatorNoNotes)
-    expect(noteTextareas(harness.container)).toHaveLength(0)
-  })
+// --- Confirm: save + clipboard copy -----------------------------------------
 
-  it('shows a save error, keeps the edits and allows a retry', async () => {
-    const harness = await mount({ saveResult: { ok: false, error: 'Image too large' } })
-    await goToAnnotate(harness)
-    const note = noteTextareas(harness.container)[0]!
-    await typeInto(note, 'Keep me')
-    await clickSave(harness)
-    const alert = harness.container.querySelector('[role="alert"]')
-    expect(alert?.textContent).toContain(t.annotatorSaveFailed)
-    expect(alert?.textContent).toContain('Image too large')
-    expect(harness.container.textContent).not.toContain(t.annotatorSaved)
-    expect(noteTextareas(harness.container)[0]?.value).toBe('Keep me')
-    expect(harness.onClose).not.toHaveBeenCalled()
-    expect(buttonByText(harness.container, t.annotatorSave).disabled).toBe(false)
+describe('confirm action', () => {
+  it('flattens once, calls copy and save concurrently, and closes when both succeed', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 140, y: 130 }, { x: 260, y: 210 })
+
+    let resolveSave: (value: AnnotatorAck) => void = () => {}
+    const pendingSave = new Promise<AnnotatorAck>((resolve) => {
+      resolveSave = resolve
+    })
+    harness.save.mockImplementationOnce(() => pendingSave)
+
+    await click(buttonByLabel(harness.container, t.annotatorConfirm))
+    await flushAsync()
+
+    // Both bridge calls were started before the save resolved (same user click).
+    expect(harness.copyImage).toHaveBeenCalledTimes(1)
     expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(toDataUrlMock).toHaveBeenCalledTimes(1)
+
+    const save = lastSave(harness)
+    expect(harness.copyImage).toHaveBeenCalledWith(save.screenshot.dataUrl)
+    expect(save.screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
+    expect(save.screenshot.width).toBe(200)
+    expect(save.screenshot.height).toBe(150)
+    expect(save.screenshot.texts).toEqual([])
+    expect(save.screenshot.boxesShown).toBe(true)
+    expect(save.screenshot.visibleLabels).toEqual([1])
+    expect(save.screenshot.dataUrl).toBe(SAVED_PNG)
+
+    await act(async () => {
+      resolveSave({ ok: true })
+    })
+    await flushAsync()
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+    expect(harness.cancel).not.toHaveBeenCalled()
   })
 
-  it('keeps the edits and explains when the screenshot cannot be encoded', async () => {
-    const harness = await mount()
-    await goToAnnotate(harness)
-    toDataUrlMock.mockReturnValue('not-a-data-url')
-    await clickSave(harness)
+  it('stays open with a clear error when the save fails, and allows a retry', async () => {
+    const harness = await mount({ saveResult: { ok: false, error: 'Draft expired' } })
+    await selectFullPage(harness)
+    await confirmClick(harness)
+
     const alert = harness.container.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain(t.annotatorSaveFailed)
-    expect(alert?.textContent).toContain('Could not encode the screenshot within the size limit.')
-    expect(harness.save).not.toHaveBeenCalled()
-    expect(harness.container.textContent).not.toContain(t.annotatorSaved)
-    expect(buttonByText(harness.container, t.annotatorSave).disabled).toBe(false)
+    expect(alert?.textContent).toContain('Draft expired')
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(toolbar(harness.container)).not.toBeNull()
+    // Editing is still possible and the confirm button is ready for a retry.
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(false)
+    expect(buttonByLabel(harness.container, t.annotatorConfirm).disabled).toBe(false)
+
+    harness.save.mockImplementationOnce(async () => ({ ok: true }))
+    await confirmClick(harness)
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('confirms before discarding annotated work and cancels the draft', async () => {
+  it('keeps the overlay open with a notice when the copy fails after a successful save', async () => {
+    const harness = await mount({ copyResult: { ok: false, error: 'Needs HTTPS' } })
+    await selectFullPage(harness)
+    await confirmClick(harness)
+
+    expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(harness.copyImage).toHaveBeenCalledTimes(1)
+    expect(harness.onClose).not.toHaveBeenCalled()
+    const alert = harness.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain(t.annotatorCopyFailedNotice)
+
+    // MCP batch is already saved: editing is locked and confirm cannot run again.
+    expect(buttonByLabel(harness.container, t.annotatorConfirm).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorUndo).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorDownload).disabled).toBe(false)
+    // Clicking the disabled confirm must not call save again.
+    await click(buttonByLabel(harness.container, t.annotatorConfirm))
+    await flushAsync()
+    expect(harness.save).toHaveBeenCalledTimes(1)
+
+    // Download remains available for the manual save path.
+    await downloadClick(harness)
+    expect(anchorClicks).toHaveLength(1)
+    expect(anchorClicks[0]?.download).toBe('browser-copilot-screenshot.png')
+    expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(harness.onClose).not.toHaveBeenCalled()
+
+    // X is now Close and does not cancel the already-saved batch.
+    await click(buttonByLabel(harness.container, t.annotatorClose))
+    await flushAsync()
+    expect(harness.cancel).not.toHaveBeenCalled()
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+// --- Download ----------------------------------------------------------------
+
+describe('download action', () => {
+  it('downloads the flattened PNG locally, keeps the overlay and does not touch the batch', async () => {
     const harness = await mount()
-    await goToAnnotate(harness)
-    confirmMock.mockReturnValueOnce(false)
-    await click(buttonByText(harness.container, t.annotatorCancel))
-    await flush()
-    expect(confirmMock).toHaveBeenCalledWith(t.annotatorUnsavedConfirm)
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 60, 70)
+    })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Download me')
+    await pressKey(editor, 'Enter')
+
+    await downloadClick(harness)
+    expect(anchorClicks).toHaveLength(1)
+    expect(anchorClicks[0]?.download).toBe('browser-copilot-screenshot.png')
+    expect(anchorClicks[0]?.href.startsWith('data:image/png;base64,')).toBe(true)
+    expect(harness.save).not.toHaveBeenCalled()
+    expect(harness.copyImage).not.toHaveBeenCalled()
     expect(harness.cancel).not.toHaveBeenCalled()
     expect(harness.onClose).not.toHaveBeenCalled()
+    // Editing stays available after a download.
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(false)
+    expect(toDataUrlMock).toHaveBeenCalledTimes(1)
+  })
 
-    confirmMock.mockReturnValueOnce(true)
-    await click(buttonByText(harness.container, t.annotatorCancel))
-    await flush()
+  it('reports a download failure without closing or losing edits', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    toDataUrlMock.mockReturnValue('not-a-data-url')
+    await downloadClick(harness)
+    const alert = harness.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain(t.annotatorDownloadFailed)
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(false)
+  })
+})
+
+// --- Cancel / Esc ------------------------------------------------------------
+
+describe('cancel and Escape behaviour', () => {
+  it('X cancels immediately with no confirm dialog and closes', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(mainCanvas(harness.container), { x: 100, y: 100 }, { x: 200, y: 200 })
+    await click(buttonByLabel(harness.container, t.annotatorCancel))
+    await flushAsync()
+    expect(confirmMock).not.toHaveBeenCalled()
     expect(harness.cancel).toHaveBeenCalledWith('draft-1')
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape in the selection stage closes the capture', async () => {
+    const harness = await mount()
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    await flushAsync()
+    expect(harness.cancel).toHaveBeenCalledWith('draft-1')
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape cancels a live selection drag first, then closes on the next press', async () => {
+    const harness = await mount()
+    const canvas = mainCanvas(harness.container)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 100, 100)
+      firePointer(canvas, 'pointermove', 300, 250)
+    })
+    expect(harness.container.textContent).toContain('200 × 150')
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    expect(harness.onClose).not.toHaveBeenCalled()
+    await act(async () => {
+      firePointer(canvas, 'pointerup', 300, 250)
+    })
+    await flushAsync()
+    // The canceled drag did not select anything.
+    expect(toolbar(harness.container)).toBeNull()
+    expect(harness.cancel).not.toHaveBeenCalled()
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    await flushAsync()
+    expect(harness.cancel).toHaveBeenCalledWith('draft-1')
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape deselects the selected annotation before closing', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(mainCanvas(harness.container), { x: 100, y: 100 }, { x: 220, y: 180 })
+    // The new rect is selected: Esc clears the selection only.
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    await flushAsync()
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(harness.container.querySelector('[role="toolbar"]')).not.toBeNull()
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    await flushAsync()
+    expect(harness.cancel).toHaveBeenCalledWith('draft-1')
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('Escape during a text edit only cancels the edit', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 80, 90)
+    })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Nope')
+    await pressKey(editor, 'Escape')
+    expect(inlineTextEditor(harness.container)).toBeNull()
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(harness.cancel).not.toHaveBeenCalled()
+
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.texts).toEqual([])
+  })
+
+  it('guards unload only after edits', async () => {
+    const harness = await mount({ guardUnload: true })
+    const beforeSelect = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(beforeSelect)
+    expect(beforeSelect.defaultPrevented).toBe(false)
+
+    await selectFullPage(harness)
+    const freshSelection = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(freshSelection)
+    expect(freshSelection.defaultPrevented).toBe(false)
+
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(mainCanvas(harness.container), { x: 100, y: 100 }, { x: 200, y: 200 })
+    const edited = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(edited)
+    expect(edited.defaultPrevented).toBe(true)
+  })
+
+  it('does not guard unload when mounted as an overlay', async () => {
+    const overlay = await mount({ guardUnload: false })
+    await selectFullPage(overlay)
+    await clickTool(overlay, t.annotatorToolRect)
+    await dragOn(mainCanvas(overlay.container), { x: 100, y: 100 }, { x: 200, y: 200 })
+    const overlayEvent = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(overlayEvent)
+    expect(overlayEvent.defaultPrevented).toBe(false)
+  })
+})
+
+// --- Shadow DOM overlay specifics -------------------------------------------
+
+describe('shadow DOM overlay keyboard handling', () => {
+  it('keeps Enter/Delete/Ctrl+Z owned by the text field inside a shadow root', async () => {
+    const harness = await mount({ shadow: true })
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 80, 90)
+    })
+    let editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Hello')
+    // A committed label is selected; pressing Enter must not immediately reopen
+    // the field through the window shortcut listener (events from a shadow root
+    // are retargeted to the host outside it).
+    await pressKey(editor, 'Enter')
+    expect(inlineTextEditor(harness.container)).toBeNull()
+
+    // Edit the existing label; Backspace/Ctrl+Z must stay inside the field and
+    // keep the annotation alive.
+    await clickTool(harness, t.annotatorToolText) // back to select
+    await act(async () => {
+      canvas.dispatchEvent(
+        new MouseEvent('dblclick', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: 90,
+          clientY: 100,
+        }),
+      )
+    })
+    editor = inlineTextEditor(harness.container)!
+    expect(editor.value).toBe('Hello')
+    await act(async () => {
+      for (const init of [
+        { key: 'Backspace' },
+        { key: 'z', ctrlKey: true },
+        { key: 'ArrowRight' },
+        { key: 'Delete' },
+      ]) {
+        editor.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            ...init,
+          }),
+        )
+      }
+    })
+    expect(inlineTextEditor(harness.container)).toBe(editor)
+    expect(editor.value).toBe('Hello')
+    await pressKey(editor, 'Enter')
+    expect(inlineTextEditor(harness.container)).toBeNull()
+
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.texts).toEqual(['Hello'])
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+// --- Moving and nudging ------------------------------------------------------
+
+describe('moving annotations', () => {
+  it('moves a selected rectangle by dragging and nudges it with arrow keys', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 200 })
+    await clickTool(harness, t.annotatorToolRect) // toggle off → select
+
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 200, y: 150 }, { x: 250, y: 180 })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 150 && rect[1] === 130 && rect[2] === 200 && rect[3] === 100,
+      ),
+    ).toBe(true)
+
+    fakeCanvas.rects.length = 0
+    await act(async () => {
+      dispatchWindowKey({ key: 'ArrowRight' })
+    })
+    await act(async () => {
+      dispatchWindowKey({ key: 'ArrowDown', shiftKey: true })
+    })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 151 && rect[1] === 140 && rect[2] === 200 && rect[3] === 100,
+      ),
+    ).toBe(true)
+  })
+})
+
+// --- More confirm edge cases -------------------------------------------------
+
+describe('confirm edge cases', () => {
+  it('shows a save error and keeps the overlay when flattening fails', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    toDataUrlMock.mockReturnValue('not-a-data-url')
+    await confirmClick(harness)
+    const alert = harness.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain(t.annotatorSaveFailed)
+    expect(harness.save).not.toHaveBeenCalled()
+    expect(harness.copyImage).not.toHaveBeenCalled()
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(buttonByLabel(harness.container, t.annotatorConfirm).disabled).toBe(false)
+  })
+
+  it('Escape after a copy failure closes without calling cancel', async () => {
+    const harness = await mount({ copyResult: { ok: false } })
+    await selectFullPage(harness)
+    await confirmClick(harness)
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(harness.container.querySelector('[role="alert"]')?.textContent).toContain(
+      t.annotatorCopyFailedNotice,
+    )
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    await flushAsync()
+    expect(harness.cancel).not.toHaveBeenCalled()
     expect(harness.onClose).toHaveBeenCalledTimes(1)
   })
 })

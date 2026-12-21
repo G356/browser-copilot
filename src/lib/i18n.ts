@@ -1394,43 +1394,42 @@ export interface Messages {
   settingsElementPickerFormatText: string
   settingsElementPickerFormatHtml: string
 
-  // Screenshot editor (temporary extension tab opened by the picker)
-  annotatorTitle: string
-  annotatorIntro: string
-  annotatorCropTitle: string
-  annotatorCropHint: string
-  annotatorUseFullViewport: string
-  annotatorCropApply: string
-  annotatorCropTiny: string
+  // Screenshot editor overlay (Feishu-style in-page capture editor)
+  annotatorLoading: string
+  annotatorSelectHint: string
   annotatorAnnotateTitle: string
   annotatorLoadFailed: string
   annotatorSaving: string
-  annotatorSave: string
-  annotatorCancel: string
-  annotatorUnsavedConfirm: string
-  annotatorSaved: string
   annotatorSaveFailed: string
-  annotatorToolSelect: string
+  annotatorDownloadFailed: string
+  annotatorCopyFailedNotice: string
+  annotatorCancel: string
+  annotatorClose: string
+  annotatorConfirm: string
+  annotatorDownload: string
   annotatorToolText: string
   annotatorToolArrow: string
   annotatorToolRect: string
+  annotatorToolEllipse: string
   annotatorToolPen: string
   annotatorUndo: string
-  annotatorRedo: string
-  annotatorDelete: string
   annotatorShowBoxes: string
   annotatorHideBoxes: string
-  annotatorNotesTitle: string
-  annotatorNoNotes: string
-  annotatorShortcutHint: string
   annotatorCanvasLabel: string
   annotatorTextInputPlaceholder: string
   annotatorTextInputHint: string
-  annotatorCopyImage: string
-  annotatorCopying: string
-  annotatorCopied: string
-  annotatorCopyFailed: string
-  annotatorCopyInsecure: string
+  annotatorStrokeGroup: string
+  annotatorStrokeThin: string
+  annotatorStrokeMedium: string
+  annotatorStrokeThick: string
+  annotatorColorGroup: string
+  annotatorColorRed: string
+  annotatorColorOrange: string
+  annotatorColorYellow: string
+  annotatorColorGreen: string
+  annotatorColorBlue: string
+  annotatorColorBlack: string
+  annotatorColorWhite: string
   elementPickerMarksAddNote: string
   elementPickerMarksEditNote: string
 
@@ -3210,43 +3209,43 @@ const en: Messages = {
   settingsElementPickerFormatText: 'Visible text only',
   settingsElementPickerFormatHtml: 'HTML (tags + text)',
 
-  annotatorTitle: 'Annotate screenshot',
-  annotatorIntro: 'Frame the part to keep, then mark it up.',
-  annotatorCropTitle: 'Frame the screenshot',
-  annotatorCropHint: 'Drag a rectangle to choose what to keep, or keep the full viewport.',
-  annotatorUseFullViewport: 'Use full viewport',
-  annotatorCropApply: 'Continue to annotate',
-  annotatorCropTiny: 'Select a larger area (at least 32 × 32 pixels).',
-  annotatorAnnotateTitle: 'Annotate',
+  annotatorLoading: 'Loading screenshot…',
+  annotatorSelectHint: 'Drag to select an area · Click for the full page · Esc to cancel',
+  annotatorAnnotateTitle: 'Annotate screenshot',
   annotatorLoadFailed:
-    'This screenshot draft is no longer available. Close this and capture it again.',
+    'This screenshot draft is no longer available. Close this and capture again.',
   annotatorSaving: 'Finishing…',
-  annotatorSave: 'Done',
-  annotatorCancel: 'Cancel',
-  annotatorUnsavedConfirm: 'Discard this screenshot and its annotations?',
-  annotatorSaved: 'Saved.',
   annotatorSaveFailed: 'Could not save the screenshot. Your edits are still here — try again.',
-  annotatorToolSelect: 'Select / move',
+  annotatorDownloadFailed: 'Could not prepare the image download. Try again.',
+  annotatorCopyFailedNotice:
+    'The screenshot is saved, but copying to the clipboard failed. Use Download to save the image.',
+  annotatorCancel: 'Cancel',
+  annotatorClose: 'Close',
+  annotatorConfirm: 'Confirm and copy',
+  annotatorDownload: 'Download',
   annotatorToolText: 'Text',
   annotatorToolArrow: 'Arrow',
   annotatorToolRect: 'Rectangle',
+  annotatorToolEllipse: 'Ellipse',
   annotatorToolPen: 'Pen',
   annotatorUndo: 'Undo',
-  annotatorRedo: 'Redo',
-  annotatorDelete: 'Delete selected annotation',
   annotatorShowBoxes: 'Show selected-element boxes',
   annotatorHideBoxes: 'Hide selected-element boxes',
-  annotatorNotesTitle: 'Notes on the marked elements',
-  annotatorNoNotes: 'No element notes yet. Add one here or add text on the image.',
-  annotatorShortcutHint: 'Delete removes the selected annotation. Ctrl/Cmd+Z undoes.',
-  annotatorCanvasLabel: 'Screenshot annotation canvas',
+  annotatorCanvasLabel: 'Screenshot selection and annotation canvas',
   annotatorTextInputPlaceholder: 'Write an annotation…',
   annotatorTextInputHint: 'Enter saves · Shift+Enter adds a line break · Esc cancels',
-  annotatorCopyImage: 'Copy image',
-  annotatorCopying: 'Copying…',
-  annotatorCopied: 'Image copied — paste it into your assistant.',
-  annotatorCopyFailed: 'Could not copy the image.',
-  annotatorCopyInsecure: 'Copying an image needs an HTTPS page; MCP reading still works here.',
+  annotatorStrokeGroup: 'Stroke width',
+  annotatorStrokeThin: 'Thin',
+  annotatorStrokeMedium: 'Medium',
+  annotatorStrokeThick: 'Thick',
+  annotatorColorGroup: 'Color',
+  annotatorColorRed: 'Red',
+  annotatorColorOrange: 'Orange',
+  annotatorColorYellow: 'Yellow',
+  annotatorColorGreen: 'Green',
+  annotatorColorBlue: 'Blue',
+  annotatorColorBlack: 'Black',
+  annotatorColorWhite: 'White',
   elementPickerMarksAddNote: 'Add note',
   elementPickerMarksEditNote: 'Edit note',
 
@@ -4970,42 +4969,41 @@ const zhCN: Messages = {
   settingsElementPickerFormatText: '仅文本',
   settingsElementPickerFormatHtml: 'HTML（标签 + 文本）',
 
-  annotatorTitle: '标注截图',
-  annotatorIntro: '框选要保留的区域，然后添加标注。',
-  annotatorCropTitle: '框选截图区域',
-  annotatorCropHint: '拖动矩形决定保留范围，也可以直接保留整个视口。',
-  annotatorUseFullViewport: '使用整个视口',
-  annotatorCropApply: '下一步：添加标注',
-  annotatorCropTiny: '请框选更大的区域（至少 32 × 32 像素）。',
-  annotatorAnnotateTitle: '添加标注',
+  annotatorLoading: '正在加载截图…',
+  annotatorSelectHint: '拖动框选区域 · 单击选择整页 · Esc 取消',
+  annotatorAnnotateTitle: '标注截图',
   annotatorLoadFailed: '这张截图草稿已失效。请关闭后重新截图。',
   annotatorSaving: '完成中…',
-  annotatorSave: '完成',
-  annotatorCancel: '取消',
-  annotatorUnsavedConfirm: '放弃这张截图和上面的标注吗？',
-  annotatorSaved: '已保存。',
   annotatorSaveFailed: '截图保存失败，编辑内容还在，请重试。',
-  annotatorToolSelect: '选择 / 移动',
+  annotatorDownloadFailed: '生成下载图片失败，请重试。',
+  annotatorCopyFailedNotice: '截图已保存，但复制到剪贴板失败，可点击下载保存图片。',
+  annotatorCancel: '取消',
+  annotatorClose: '关闭',
+  annotatorConfirm: '确认并复制',
+  annotatorDownload: '下载',
   annotatorToolText: '文字',
   annotatorToolArrow: '箭头',
   annotatorToolRect: '矩形',
+  annotatorToolEllipse: '椭圆',
   annotatorToolPen: '画笔',
   annotatorUndo: '撤销',
-  annotatorRedo: '重做',
-  annotatorDelete: '删除选中的标注',
   annotatorShowBoxes: '显示选中元素框',
   annotatorHideBoxes: '隐藏选中元素框',
-  annotatorNotesTitle: '已标记元素的批注',
-  annotatorNoNotes: '还没有元素批注。可以在这里添加，也可以在图上写文字。',
-  annotatorShortcutHint: 'Delete 删除选中的标注，Ctrl/Cmd+Z 撤销。',
-  annotatorCanvasLabel: '截图标注画布',
+  annotatorCanvasLabel: '截图框选与标注画布',
   annotatorTextInputPlaceholder: '写下批注…',
   annotatorTextInputHint: 'Enter 保存 · Shift+Enter 换行 · Esc 取消',
-  annotatorCopyImage: '复制图片',
-  annotatorCopying: '复制中…',
-  annotatorCopied: '图片已复制，可粘贴到 AI 助手。',
-  annotatorCopyFailed: '图片复制失败。',
-  annotatorCopyInsecure: '复制图片需要 HTTPS 页面；此页面仍可通过 MCP 读取。',
+  annotatorStrokeGroup: '线宽',
+  annotatorStrokeThin: '细',
+  annotatorStrokeMedium: '中',
+  annotatorStrokeThick: '粗',
+  annotatorColorGroup: '颜色',
+  annotatorColorRed: '红色',
+  annotatorColorOrange: '橙色',
+  annotatorColorYellow: '黄色',
+  annotatorColorGreen: '绿色',
+  annotatorColorBlue: '蓝色',
+  annotatorColorBlack: '黑色',
+  annotatorColorWhite: '白色',
   elementPickerMarksAddNote: '加批注',
   elementPickerMarksEditNote: '编辑批注',
 

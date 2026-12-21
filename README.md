@@ -439,25 +439,30 @@ synced, not encrypted) — use a local model if that's unacceptable.
   how it should change. After the picker closes, the marks stay on the page as
   numbered boxes and clickable note chips; click a chip to reopen the picker on
   those marks with that note focused, ready to edit. Press **Screenshot** to
-  open an editor **overlay in the same tab** (no new tab and no
-  browser window change). Frame the part to keep, then annotate it with
-  text, arrows, rectangles or pen strokes; the marked elements are outlined and
-  numbered, and their notes appear as callouts. **Copy image** puts the flattened
-  annotated PNG on the clipboard so you can paste it into any assistant (the
-  browser only exposes image clipboard writes on secure, HTTPS pages). **Done**
-  commits the image and notes to this browser session; there is no separate
-  "save for MCP" step. A connected MCP client can call `read_selected_context` to
-  receive the labels, selectors and notes as text plus the annotated screenshot
-  as a real MCP image block — no vision-model summary and no image URL.
-  `read_selected_element` also returns each element's notes (and a pick on
-  another URL is flagged stale). If you edit marks after taking a screenshot,
-  the previous screenshot is kept but flagged stale until you take a new one.
-  The newest marks replace the previous batch, and everything is discarded when
-  the browser session ends. Reloading or updating the extension hands the
-  current picker to open tabs and retires old picker sessions; if a page is
-  still running an older page script, the screenshot failure prompt asks for
-  one refresh. The workflow editor's picker is a separate tool and keeps its
-  card.
+  open a Feishu-style editor **overlay in the same tab** (no new tab and no
+  browser window change): drag to select an area (the rest dims), or click for
+  the full page, and the floating toolbar appears under the selection so you can
+  annotate immediately — rectangle, ellipse, arrow, pen or text, with stroke
+  width/colour controls for shapes and colour for text, plus undo. Marked
+  elements are still outlined and numbered, and their notes appear as callouts.
+  **Download** saves the image locally; **✓** copies the flattened annotated PNG
+  to the clipboard and commits the image plus notes to this browser session in
+  one action. Clipboard writes only work on secure pages (HTTPS); on an HTTP
+  page the screenshot is still available to MCP and the overlay offers
+  Download/Close. There is no separate save-for-MCP step. This first pass covers
+  Feishu's core annotation tools; its label, mosaic, OCR and desktop-only capture
+  features are not included. A connected MCP client can call
+  `read_selected_context` to receive the labels, selectors and notes as text
+  plus the annotated screenshot as a real MCP image block — no vision-model
+  summary and no image URL. `read_selected_element` also returns each element's
+  notes (and a pick on another URL is flagged stale). If you edit marks after
+  taking a screenshot, the previous screenshot is kept but flagged stale until
+  you take a new one. The newest marks replace the previous batch, and
+  everything is discarded when the browser session ends. Reloading or updating
+  the extension hands the current picker to open tabs and retires old picker
+  sessions; if a page is still running an older page script, the screenshot
+  failure prompt asks for one refresh. The workflow editor's picker is a
+  separate tool and keeps its card.
 - **Long conversations.** Old page reads and oversized tool results are reclaimed
   through a request projection, so the transcript you keep is never rewritten —
   the model is told when a read was retired and can read the page again. When the

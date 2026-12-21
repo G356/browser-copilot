@@ -12,12 +12,14 @@ import type { PickedBounds } from '../lib/messages'
 import type { RasterImage } from './image'
 import {
   annotationBounds,
+  annotationColorValue,
   buildElementCallout,
   clamp,
   expandBounds,
   fontString,
   layoutText,
   normalizeRect,
+  STROKE_WIDTHS,
   textWrapWidth,
   TEXT_FONT_SIZE,
   TEXT_FONT_STACK,
@@ -27,6 +29,7 @@ import {
   type ElementCallout,
   type ElementOverlay,
   type Point,
+  type ShapeStyle,
   type TextMeasurer,
 } from './model'
 
@@ -35,7 +38,6 @@ const INDIGO = '#6366f1'
 const OUTLINE = '#ffffff'
 const TEXT_INK = '#ffffff'
 const TEXT_FILL = 'rgba(15, 17, 21, 0.88)'
-const SHAPE_FILL = 'rgba(99, 102, 241, 0.14)'
 const SHADOW_INK = 'rgba(15, 17, 21, 0.75)'
 const CROP_MASK = 'rgba(8, 10, 14, 0.58)'
 const BADGE_RADIUS = 14
@@ -113,8 +115,19 @@ export interface CropScene {
   dragging: boolean
 }
 
+export interface CropSceneOptions {
+  /** Draw the blue/white selection border (default true). */
+  border?: boolean
+  /** Draw the corner resize handles (default true). */
+  handles?: boolean
+}
+
 /** Draws the full screenshot with everything outside `rect` dimmed. */
-export function renderCropScene(ctx: CanvasRenderingContext2D, scene: CropScene): void {
+export function renderCropScene(
+  ctx: CanvasRenderingContext2D,
+  scene: CropScene,
+  options: CropSceneOptions = {},
+): void {
   const { image, rect, dragging } = scene
   const width = image.width
   const height = image.height
@@ -133,14 +146,20 @@ export function renderCropScene(ctx: CanvasRenderingContext2D, scene: CropScene)
   if (left > 0) ctx.fillRect(0, top, left, bottom - top)
   if (right < width) ctx.fillRect(right, top, width - right, bottom - top)
 
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = dragging ? 5 : 4
-  ctx.strokeRect(left, top, right - left, bottom - top)
-  ctx.strokeStyle = INDIGO
-  ctx.lineWidth = 2
-  ctx.strokeRect(left, top, right - left, bottom - top)
+  if (options.border !== false) {
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = dragging ? 5 : 4
+    ctx.strokeRect(left, top, right - left, bottom - top)
+    ctx.strokeStyle = INDIGO
+    ctx.lineWidth = 2
+    ctx.strokeRect(left, top, right - left, bottom - top)
+  }
 
+  if (options.handles === false) {
+    ctx.restore()
+    return
+  }
   // Handles sit just inside the corners so they stay visible on full-width crops.
   const handle = 12
   const corners: Point[] = [
@@ -254,6 +273,17 @@ function drawElementCallout(ctx: CanvasRenderingContext2D, callout: ElementCallo
   ctx.restore()
 }
 
+function shapePaint(style: ShapeStyle | undefined): {
+  color: string
+  width: number
+  underlay: number
+} {
+  const width = style
+    ? (STROKE_WIDTHS.find((entry) => entry.id === style.strokeWidth)?.value ?? 4)
+    : 4
+  return { color: style ? annotationColorValue(style.color) : INDIGO, width, underlay: width + 4 }
+}
+
 function drawAnnotation(
   ctx: CanvasRenderingContext2D,
   annotation: EditorAnnotation,
@@ -269,6 +299,9 @@ function drawAnnotation(
       return
     case 'rect':
       drawRectAnnotation(ctx, annotation, canvas)
+      return
+    case 'ellipse':
+      drawEllipseAnnotation(ctx, annotation, canvas)
       return
     case 'pen':
       drawPenAnnotation(ctx, annotation, canvas)
@@ -294,7 +327,7 @@ function drawTextAnnotation(
   ctx.strokeStyle = INDIGO
   ctx.lineWidth = 2
   ctx.stroke()
-  ctx.fillStyle = TEXT_INK
+  ctx.fillStyle = annotation.style ? annotationColorValue(annotation.style.color) : TEXT_INK
   ctx.font = fontString(TEXT_FONT_SIZE)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
@@ -331,6 +364,8 @@ function drawArrowAnnotation(
   ctx: CanvasRenderingContext2D,
   annotation: Extract<EditorAnnotation, { kind: 'arrow' }>,
 ): void {
+  const paint = shapePaint(annotation.style)
+  const headWidth = Math.max(2, Math.round(paint.width / 2))
   const head = arrowHeadPoints(annotation)
   const traceHead = (): void => {
     ctx.beginPath()
@@ -347,22 +382,22 @@ function drawArrowAnnotation(
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  // White underlay so the indigo arrow reads on any screenshot.
+  // White underlay so the chosen color reads on any screenshot.
   ctx.strokeStyle = OUTLINE
   ctx.fillStyle = OUTLINE
-  ctx.lineWidth = 8
+  ctx.lineWidth = paint.underlay
   traceShaft()
   ctx.stroke()
-  ctx.lineWidth = 6
+  ctx.lineWidth = headWidth + 4
   traceHead()
   ctx.fill()
   ctx.stroke()
-  ctx.strokeStyle = INDIGO
-  ctx.fillStyle = INDIGO
-  ctx.lineWidth = 4
+  ctx.strokeStyle = paint.color
+  ctx.fillStyle = paint.color
+  ctx.lineWidth = paint.width
   traceShaft()
   ctx.stroke()
-  ctx.lineWidth = 2
+  ctx.lineWidth = headWidth
   traceHead()
   ctx.fill()
   ctx.stroke()
@@ -381,16 +416,54 @@ function drawRectAnnotation(
     annotation.y + annotation.height,
     canvas,
   )
+  const paint = shapePaint(annotation.style)
   ctx.save()
   ctx.lineJoin = 'round'
-  ctx.fillStyle = SHAPE_FILL
+  ctx.fillStyle = paint.color
+  ctx.globalAlpha = 0.14
   ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
+  ctx.globalAlpha = 1
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 7
+  ctx.lineWidth = paint.underlay
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
-  ctx.strokeStyle = INDIGO
-  ctx.lineWidth = 4
+  ctx.strokeStyle = paint.color
+  ctx.lineWidth = paint.width
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
+  ctx.restore()
+}
+
+function drawEllipseAnnotation(
+  ctx: CanvasRenderingContext2D,
+  annotation: Extract<EditorAnnotation, { kind: 'ellipse' }>,
+  canvas: { width: number; height: number },
+): void {
+  const rect = normalizeRect(
+    annotation.x,
+    annotation.y,
+    annotation.x + annotation.width,
+    annotation.y + annotation.height,
+    canvas,
+  )
+  const rx = rect.width / 2
+  const ry = rect.height / 2
+  if (rx <= 0 || ry <= 0) return
+  const cx = rect.x + rx
+  const cy = rect.y + ry
+  const paint = shapePaint(annotation.style)
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+  ctx.fillStyle = paint.color
+  ctx.globalAlpha = 0.14
+  ctx.fill()
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = paint.underlay
+  ctx.stroke()
+  ctx.strokeStyle = paint.color
+  ctx.lineWidth = paint.width
+  ctx.stroke()
   ctx.restore()
 }
 
@@ -399,6 +472,7 @@ function drawPenAnnotation(
   annotation: Extract<EditorAnnotation, { kind: 'pen' }>,
   canvas: { width: number; height: number },
 ): void {
+  const paint = shapePaint(annotation.style)
   const points = annotation.points.map((point) => ({
     x: clamp(point.x, 0, canvas.width),
     y: clamp(point.y, 0, canvas.height),
@@ -409,13 +483,15 @@ function drawPenAnnotation(
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   if (points.length === 1) {
+    const outerRadius = paint.width + 2
+    const innerRadius = Math.max(1.5, paint.width * 0.75)
     ctx.beginPath()
-    ctx.arc(first.x, first.y, 6, 0, Math.PI * 2)
+    ctx.arc(first.x, first.y, outerRadius, 0, Math.PI * 2)
     ctx.fillStyle = OUTLINE
     ctx.fill()
     ctx.beginPath()
-    ctx.arc(first.x, first.y, 3, 0, Math.PI * 2)
-    ctx.fillStyle = INDIGO
+    ctx.arc(first.x, first.y, innerRadius, 0, Math.PI * 2)
+    ctx.fillStyle = paint.color
     ctx.fill()
     ctx.restore()
     return
@@ -429,11 +505,11 @@ function drawPenAnnotation(
     }
   }
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 8
+  ctx.lineWidth = paint.underlay
   trace()
   ctx.stroke()
-  ctx.strokeStyle = INDIGO
-  ctx.lineWidth = 4
+  ctx.strokeStyle = paint.color
+  ctx.lineWidth = paint.width
   trace()
   ctx.stroke()
   ctx.restore()

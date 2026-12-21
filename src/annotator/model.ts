@@ -426,8 +426,44 @@ export function hitTestElementCallout(
 
 // --- Annotations ------------------------------------------------------------
 
-type AnnotationKind = 'text' | 'arrow' | 'rect' | 'pen'
+type AnnotationKind = 'text' | 'arrow' | 'rect' | 'ellipse' | 'pen'
 export type AnnotationTool = 'select' | AnnotationKind
+
+/** Annotation colors are content colors painted into the screenshot, independent of the UI theme. */
+export type AnnotationColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'black' | 'white'
+export type StrokeWidth = 'thin' | 'medium' | 'thick'
+
+export interface ShapeStyle {
+  color: AnnotationColor
+  strokeWidth: StrokeWidth
+}
+
+export interface TextStyle {
+  color: AnnotationColor
+}
+
+export const SHAPE_COLORS: readonly { id: AnnotationColor; value: string }[] = [
+  { id: 'red', value: '#ef4444' },
+  { id: 'orange', value: '#f97316' },
+  { id: 'yellow', value: '#eab308' },
+  { id: 'green', value: '#22c55e' },
+  { id: 'blue', value: '#3b82f6' },
+  { id: 'black', value: '#111827' },
+  { id: 'white', value: '#ffffff' },
+]
+
+export const STROKE_WIDTHS: readonly { id: StrokeWidth; value: number }[] = [
+  { id: 'thin', value: 2 },
+  { id: 'medium', value: 4 },
+  { id: 'thick', value: 7 },
+]
+
+export const DEFAULT_SHAPE_STYLE: ShapeStyle = { color: 'red', strokeWidth: 'medium' }
+export const DEFAULT_TEXT_STYLE: TextStyle = { color: 'white' }
+
+export function annotationColorValue(color: AnnotationColor): string {
+  return SHAPE_COLORS.find((entry) => entry.id === color)?.value ?? '#ef4444'
+}
 
 export interface TextAnnotation {
   id: string
@@ -436,6 +472,7 @@ export interface TextAnnotation {
   x: number
   y: number
   text: string
+  style?: TextStyle
 }
 
 export interface ArrowAnnotation {
@@ -445,6 +482,7 @@ export interface ArrowAnnotation {
   y1: number
   x2: number
   y2: number
+  style?: ShapeStyle
 }
 
 export interface RectAnnotation {
@@ -454,15 +492,28 @@ export interface RectAnnotation {
   y: number
   width: number
   height: number
+  style?: ShapeStyle
+}
+
+export interface EllipseAnnotation {
+  id: string
+  kind: 'ellipse'
+  x: number
+  y: number
+  width: number
+  height: number
+  style?: ShapeStyle
 }
 
 export interface PenAnnotation {
   id: string
   kind: 'pen'
   points: Point[]
+  style?: ShapeStyle
 }
 
-export type EditorAnnotation = TextAnnotation | ArrowAnnotation | RectAnnotation | PenAnnotation
+export type EditorAnnotation =
+  TextAnnotation | ArrowAnnotation | RectAnnotation | EllipseAnnotation | PenAnnotation
 
 let annotationSequence = 0
 
@@ -532,6 +583,7 @@ export function annotationBounds(
     case 'arrow':
       return normalizeRect(annotation.x1, annotation.y1, annotation.x2, annotation.y2, canvas)
     case 'rect':
+    case 'ellipse':
       return normalizeRect(
         annotation.x,
         annotation.y,
@@ -643,7 +695,8 @@ export function translateAnnotation(
         y2: clamp(annotation.y2 + limited.y, 0, canvas.height),
       }
     }
-    case 'rect': {
+    case 'rect':
+    case 'ellipse': {
       const current = normalizeRect(
         annotation.x,
         annotation.y,
@@ -689,11 +742,20 @@ export function createArrow(
   start: Point,
   end: Point,
   canvas: Size,
+  style?: ShapeStyle,
 ): ArrowAnnotation | null {
   const from = clampToCanvas(start, canvas)
   const to = clampToCanvas(end, canvas)
   if (distance(from, to) < MIN_SHAPE_SIZE) return null
-  return { id, kind: 'arrow', x1: from.x, y1: from.y, x2: to.x, y2: to.y }
+  return {
+    id,
+    kind: 'arrow',
+    x1: from.x,
+    y1: from.y,
+    x2: to.x,
+    y2: to.y,
+    ...(style ? { style } : {}),
+  }
 }
 
 export function createRect(
@@ -701,10 +763,23 @@ export function createRect(
   start: Point,
   end: Point,
   canvas: Size,
+  style?: ShapeStyle,
 ): RectAnnotation | null {
   const rect = normalizeRect(start.x, start.y, end.x, end.y, canvas)
   if (rect.width < MIN_SHAPE_SIZE || rect.height < MIN_SHAPE_SIZE) return null
-  return { id, kind: 'rect', ...rect }
+  return { id, kind: 'rect', ...rect, ...(style ? { style } : {}) }
+}
+
+export function createEllipse(
+  id: string,
+  start: Point,
+  end: Point,
+  canvas: Size,
+  style?: ShapeStyle,
+): EllipseAnnotation | null {
+  const rect = normalizeRect(start.x, start.y, end.x, end.y, canvas)
+  if (rect.width < MIN_SHAPE_SIZE || rect.height < MIN_SHAPE_SIZE) return null
+  return { id, kind: 'ellipse', ...rect, ...(style ? { style } : {}) }
 }
 
 export function penPathLength(points: readonly Point[]): number {
@@ -721,10 +796,11 @@ export function createPen(
   id: string,
   rawPoints: readonly Point[],
   canvas: Size,
+  style?: ShapeStyle,
 ): PenAnnotation | null {
   const points = rawPoints.map((point) => clampToCanvas(point, canvas))
   if (points.length < 2 || penPathLength(points) < MIN_SHAPE_SIZE) return null
-  return { id, kind: 'pen', points }
+  return { id, kind: 'pen', points, ...(style ? { style } : {}) }
 }
 
 export function createTextAnnotation(
@@ -733,31 +809,53 @@ export function createTextAnnotation(
   text: string,
   canvas: Size,
   measure: TextMeasurer,
+  style?: TextStyle,
 ): TextAnnotation | null {
   const normalized = normalizeAnnotation(text, MAX_SCREENSHOT_TEXT_CHARS)
   if (normalized.length === 0) return null
   const clamped = clampTextPosition(position, normalized, canvas, measure)
-  return { id, kind: 'text', x: clamped.x, y: clamped.y, text: normalized }
+  return {
+    id,
+    kind: 'text',
+    x: clamped.x,
+    y: clamped.y,
+    text: normalized,
+    ...(style ? { style } : {}),
+  }
 }
 
 /** Live shape shown while the pointer is still dragging; never enters history. */
 export function draftShapeFromDrag(
-  tool: 'arrow' | 'rect' | 'pen',
+  tool: 'arrow' | 'rect' | 'ellipse' | 'pen',
   start: Point,
   current: Point,
   penPoints: readonly Point[],
   canvas: Size,
+  style?: ShapeStyle,
 ): EditorAnnotation {
   const id = 'draft'
+  const shapeStyle = style ? { style } : {}
   if (tool === 'arrow') {
-    return { id, kind: 'arrow', x1: start.x, y1: start.y, x2: current.x, y2: current.y }
+    return {
+      id,
+      kind: 'arrow',
+      x1: start.x,
+      y1: start.y,
+      x2: current.x,
+      y2: current.y,
+      ...shapeStyle,
+    }
   }
   if (tool === 'rect') {
     const rect = normalizeRect(start.x, start.y, current.x, current.y, canvas)
-    return { id, kind: 'rect', ...rect }
+    return { id, kind: 'rect', ...rect, ...shapeStyle }
+  }
+  if (tool === 'ellipse') {
+    const rect = normalizeRect(start.x, start.y, current.x, current.y, canvas)
+    return { id, kind: 'ellipse', ...rect, ...shapeStyle }
   }
   const points = penPoints.length > 0 ? [...penPoints] : [start]
-  return { id, kind: 'pen', points }
+  return { id, kind: 'pen', points, ...shapeStyle }
 }
 
 // --- History ----------------------------------------------------------------

@@ -1,5 +1,5 @@
 /**
- * Pure logic of the temporary screenshot annotator: crop bounds, element-box
+ * Pure logic of the screenshot annotator: crop bounds, element-box
  * mapping, shared text layout, annotation hit testing/translation, undo/redo
  * history, the save payload and the image-budget fallback ladder.
  */
@@ -26,11 +26,14 @@ import {
   calloutWrapWidth,
   clampTextPosition,
   createAnnotationState,
+  annotationColorValue,
   createArrow,
+  createEllipse,
   createPen,
   createRect,
   createTextAnnotation,
   cropFromDrag,
+  DEFAULT_SHAPE_STYLE,
   draftShapeFromDrag,
   elementLabel,
   estimateTextWidth,
@@ -396,6 +399,103 @@ describe('annotation creation and translation', () => {
     expect(
       translateAnnotation(textAnnotation('t', 'hi', 10, 10), 5000, 5000, IMAGE, charMeasure),
     ).toMatchObject({ x: 762, y: 552 })
+  })
+
+  it('creates ellipses and attaches optional shape/text styles', () => {
+    expect(createEllipse('e', { x: 10, y: 10 }, { x: 12, y: 12 }, IMAGE)).toBeNull()
+    const ellipse = createEllipse(
+      'e',
+      { x: 100, y: 80 },
+      { x: 40, y: 20 },
+      IMAGE,
+      DEFAULT_SHAPE_STYLE,
+    )
+    expect(ellipse).toEqual({
+      id: 'e',
+      kind: 'ellipse',
+      x: 40,
+      y: 20,
+      width: 60,
+      height: 60,
+      style: DEFAULT_SHAPE_STYLE,
+    })
+    expect(annotationBounds(ellipse!, IMAGE, charMeasure)).toEqual({
+      x: 40,
+      y: 20,
+      width: 60,
+      height: 60,
+    })
+    expect(
+      createRect('r', { x: 10, y: 10 }, { x: 50, y: 40 }, IMAGE, {
+        color: 'blue',
+        strokeWidth: 'thick',
+      })?.style,
+    ).toEqual({ color: 'blue', strokeWidth: 'thick' })
+    expect(
+      createArrow('a', { x: 10, y: 10 }, { x: 80, y: 10 }, IMAGE, {
+        color: 'green',
+        strokeWidth: 'thin',
+      })?.style,
+    ).toEqual({ color: 'green', strokeWidth: 'thin' })
+    expect(
+      createPen(
+        'p',
+        [
+          { x: 0, y: 10 },
+          { x: 30, y: 30 },
+        ],
+        IMAGE,
+        { color: 'orange', strokeWidth: 'medium' },
+      )?.style,
+    ).toEqual({ color: 'orange', strokeWidth: 'medium' })
+    expect(
+      createTextAnnotation('t', { x: 0, y: 0 }, 'note', IMAGE, charMeasure, { color: 'yellow' })
+        ?.style,
+    ).toEqual({ color: 'yellow' })
+    expect(annotationColorValue('blue')).toBe('#3b82f6')
+  })
+
+  it('creates styled ellipse drafts and translates them with their style', () => {
+    const style = { color: 'blue', strokeWidth: 'thin' } as const
+    expect(
+      draftShapeFromDrag('ellipse', { x: 30, y: 40 }, { x: 10, y: 20 }, [], IMAGE, style),
+    ).toEqual({
+      id: 'draft',
+      kind: 'ellipse',
+      x: 10,
+      y: 20,
+      width: 20,
+      height: 20,
+      style,
+    })
+    expect(
+      translateAnnotation(
+        { id: 'e', kind: 'ellipse', x: 700, y: 0, width: 60, height: 40, style },
+        100,
+        0,
+        IMAGE,
+        charMeasure,
+      ),
+    ).toEqual({
+      id: 'e',
+      kind: 'ellipse',
+      x: 740,
+      y: 0,
+      width: 60,
+      height: 40,
+      style,
+    })
+    const ellipse: EditorAnnotation = {
+      id: 'e',
+      kind: 'ellipse',
+      x: 100,
+      y: 100,
+      width: 80,
+      height: 60,
+    }
+    expect(
+      hitTestAnnotation([ellipse], { x: 140, y: 130 }, { canvas: IMAGE, measure: charMeasure })?.id,
+    ).toBe('e')
   })
 
   it('builds live draft shapes that match the final creation helpers', () => {
