@@ -26,6 +26,17 @@ image block, so external assistants such as WorkBuddy can read the feedback
 directly. Editing marks after a screenshot keeps the image but flags it stale
 until a new screenshot is taken.
 
+### Fixed — Editing a long prompt no longer jumps the edit form to the top
+
+Auto-growing textarea fields in block forms — the AI agent block's **Prompt**
+among them — measure their content by momentarily collapsing to `height: auto`.
+In a scrolled edit form that one layout clamped the form's scroll offset to the
+top, and every keystroke in a long prompt left the user looking at the first
+lines instead of the text they were changing. The field now saves its own
+offset and every scrolled ancestor's offset before measuring and restores them
+once the new height is written, before paint, so typing at the bottom of a long
+field keeps the form where the user was.
+
 ### Changed — Renamed to Cogflo
 
 The project is now **Cogflo** and its repository lives at

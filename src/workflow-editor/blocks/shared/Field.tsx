@@ -16,7 +16,7 @@
  */
 
 import { Braces, ChevronLeft, Info, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useEditorLocale } from '../../locale-context'
 import NumberInput from '../../../ui/NumberInput'
 import { Switch as SharedSwitch } from '../../../ui/Switch'
@@ -139,6 +139,28 @@ export function TextInput({
   )
 }
 
+/**
+ * Resize an auto-growing textarea to its content without moving the form.
+ *
+ * Measuring needs a one-layout collapse to `height: auto`; when a scrolled
+ * ancestor (the edit form) holds a tall prompt, that collapse clamps the
+ * ancestor's scrollTop to the top and the clamp outlives the re-grow. Save the
+ * field's own offset and every scrolled ancestor before measuring, then put
+ * them back once the final height is written.
+ */
+function fitTextAreaToContent(field: HTMLTextAreaElement): void {
+  const ownScrollTop = field.scrollTop
+  const scrolledAncestors: Array<{ element: HTMLElement; scrollTop: number }> = []
+  for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+    const scrollTop = parent.scrollTop
+    if (scrollTop > 0) scrolledAncestors.push({ element: parent, scrollTop })
+  }
+  field.style.height = 'auto'
+  field.style.height = `${field.scrollHeight}px`
+  field.scrollTop = ownScrollTop
+  for (const ancestor of scrolledAncestors) ancestor.element.scrollTop = ancestor.scrollTop
+}
+
 /** Auto-growing textarea (Automa's ui-textarea autoresize). */
 export function TextArea({
   value,
@@ -164,11 +186,9 @@ export function TextArea({
   const { bt } = useEditorLocale()
   const ref = useRef<HTMLTextAreaElement>(null)
   const menu = useFieldSlashMenu({ inputRef: ref, onChange, disabled: noSlash })
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+  useLayoutEffect(() => {
+    const field = ref.current
+    if (field) fitTextAreaToContent(field)
   }, [value])
   return (
     <>
