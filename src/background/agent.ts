@@ -694,7 +694,7 @@ export const TOOLS: WireTool[] = [
     function: {
       name: 'read_selected_element',
       description:
-        'Read the elements picked with the Browser Copilot crosshair: `elements` and aligned `targets` carry CSS selectors, tags, text, capped HTML and `annotation`; the first also keeps `target`. Ctrl/Cmd+click or drag selects multiple. `stale` means the tab navigated since a pick. Read-only.',
+        'Read the elements picked with the Browser Copilot crosshair: `elements` and aligned `targets` carry selectors, tags, text, capped HTML and `annotation`; the first keeps `target`. Ctrl/Cmd+click or drag selects multiple. `stale` means the tab navigated. Read-only.',
       parameters: { type: 'object', properties: {} },
     },
   },
