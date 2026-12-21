@@ -259,7 +259,7 @@ function mount(pos?: ButtonPos): void {
     </style>
     <div class="stack">
       <slot></slot>
-      <button type="button" title="Browser Copilot" aria-label="Browser Copilot">
+      <button type="button" title="Cogflo" aria-label="Cogflo">
         <img alt="" draggable="false" />
       </button>
     </div>

@@ -46,7 +46,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
           void submit()
         }}
       >
-        <h1 className="mb-1 text-lg font-semibold text-ink">Browser Copilot Runner</h1>
+        <h1 className="mb-1 text-lg font-semibold text-ink">Cogflo Runner</h1>
         <p className="mb-5 text-xs text-muted">
           输入 API Token（BC_TOKEN）进入控制台；服务器未启用鉴权时可直接进入。
         </p>
@@ -104,7 +104,7 @@ export function App() {
     <div className="flex min-h-screen bg-bg text-ink">
       <aside className="flex w-52 shrink-0 flex-col border-r border-border bg-panel">
         <div className="border-b border-border px-4 py-4">
-          <p className="text-sm font-semibold">Browser Copilot</p>
+          <p className="text-sm font-semibold">Cogflo</p>
           <p className="text-xs text-faint">服务器运行器控制台</p>
         </div>
         <nav className="flex-1 p-2">

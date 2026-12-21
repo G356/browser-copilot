@@ -223,7 +223,7 @@ export class FeishuBot {
     } catch (error) {
       // connect() sets its own reconnect schedule; just log so a misconfiguration
       // is visible in the service-worker console.
-      console.warn('[Browser Copilot] Feishu connect failed', error)
+      console.warn('[Cogflo] Feishu connect failed', error)
       this.scheduleReconnect()
     } finally {
       this.connecting = false
@@ -250,7 +250,7 @@ export class FeishuBot {
     //    connection must never be reused.
     const endpoint = await getWsEndpoint(this.appId, this.appSecret, this.fetchImpl)
     this.serviceId = endpoint.serviceId
-    console.info('[Browser Copilot] Feishu endpoint resolved; opening socket', endpoint.deviceId)
+    console.info('[Cogflo] Feishu endpoint resolved; opening socket', endpoint.deviceId)
 
     // 2. Open the socket. Auth is entirely in the WSS URL — there is no
     //    in-band handshake frame to send on open. Wrap the event handlers so a
@@ -268,14 +268,14 @@ export class FeishuBot {
       // path is detected before the watchdog runs.
       this.startPingLoop(endpoint.pingIntervalSeconds)
       this.startWorkerKeepalive()
-      console.info('[Browser Copilot] Feishu long connection established')
+      console.info('[Cogflo] Feishu long connection established')
     }
 
     socket.onmessage = (event: { data: unknown }): void => {
       try {
         this.onMessage(event.data)
       } catch (error) {
-        console.warn('[Browser Copilot] Feishu frame handling failed', error)
+        console.warn('[Cogflo] Feishu frame handling failed', error)
       }
     }
 
@@ -291,7 +291,7 @@ export class FeishuBot {
       this.stopWorkerKeepalive()
       this.socket = null
       if (!this.stopped) {
-        console.info('[Browser Copilot] Feishu socket closed', event?.code, event?.reason)
+        console.info('[Cogflo] Feishu socket closed', event?.code, event?.reason)
         this.scheduleReconnect()
       }
     }
@@ -325,7 +325,7 @@ export class FeishuBot {
         const payload = new TextDecoder().decode(frame.payload)
         void this.handleEvent(payload)
       } else {
-        console.info('[Browser Copilot] Feishu unhandled data frame', type)
+        console.info('[Cogflo] Feishu unhandled data frame', type)
       }
     }
   }
@@ -347,7 +347,7 @@ export class FeishuBot {
       try {
         this.socket.send(bytes)
       } catch (error) {
-        console.warn('[Browser Copilot] Feishu send failed', error)
+        console.warn('[Cogflo] Feishu send failed', error)
         this.teardownAndReconnect()
       }
     }
@@ -475,7 +475,7 @@ export class FeishuBot {
     // (falling back to message_id), retained in a small ring buffer.
     const dedupeKey = message.eventId || message.messageId
     if (dedupeKey && this.recentEventIds.includes(dedupeKey)) {
-      console.info('[Browser Copilot] Feishu ignored duplicate event', dedupeKey)
+      console.info('[Cogflo] Feishu ignored duplicate event', dedupeKey)
       return
     }
     if (dedupeKey) {
@@ -706,8 +706,7 @@ async function safeReply(token: string, chatId: string, text: string): Promise<v
   try {
     await sendImText(token, chatId, text)
   } catch (error) {
-    if (error instanceof FeishuError)
-      console.warn('[Browser Copilot] feishu reply failed', error.code)
+    if (error instanceof FeishuError) console.warn('[Cogflo] feishu reply failed', error.code)
   }
 }
 

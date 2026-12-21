@@ -1,6 +1,6 @@
 # 服务器运行器（server/）使用说明
 
-把 Browser Copilot 的工作流放到远程服务器上无人值守运行：同一个纯引擎（`src/background/workflow-engine/engine.ts`）+ Playwright 驱动 + HTTP API / 定时 / Webhook / 飞书四种触发方式。扩展本身不受影响（仅引擎注入了一个 `resolveWorkflow` 钩子）。
+把 Cogflo 的工作流放到远程服务器上无人值守运行：同一个纯引擎（`src/background/workflow-engine/engine.ts`）+ Playwright 驱动 + HTTP API / 定时 / Webhook / 飞书四种触发方式。扩展本身不受影响（仅引擎注入了一个 `resolveWorkflow` 钩子）。
 
 ```
 扩展 workflows.json ──复制/导入──▶ server/data/workflows.json ──▶ RunService ──▶ Playwright(Chromium/CDP)
@@ -27,7 +27,7 @@
 要求 Node 20+、pnpm 11。
 
 ```bash
-git clone <repo> && cd browser-copilot
+git clone <repo> && cd cogflo
 pnpm install                       # workspace 会一并装好 server/
 npx playwright install chromium    # 下载浏览器（首次）
 
@@ -295,7 +295,7 @@ sudo systemctl daemon-reload && sudo systemctl restart bc-runner
 #### 渠道 2：`server/config.json`（单机直跑最省事，文件不入库）
 
 ```bash
-cd browser-copilot
+cd cogflo
 cp server/config.example.json server/config.json   # 模板复制一份
 chmod 600 server/config.json                       # 收紧权限（Linux）
 ```
@@ -325,7 +325,7 @@ chmod 600 server/config.json                       # 收紧权限（Linux）
 `docker-compose.yml` 里的 `${BC_TOKEN:-}` 占位符会自动读取**与 compose 文件同目录**的 `.env` 文件：
 
 ```bash
-cd browser-copilot
+cd cogflo
 cat > .env <<'EOF'
 BC_TOKEN=换一段随机长字符串
 BC_LLM_BASE_URL=https://api.deepseek.com/v1

@@ -12,7 +12,7 @@
 import { BLOCK_BY_ID } from './blocks/palette'
 import type { BlockCategory } from './blocks/types'
 
-const DOCS_BASE = 'https://dcc123456.github.io/browser-copilot/docs'
+const DOCS_BASE = 'https://dcc123456.github.io/cogflo/docs'
 
 const CATEGORY_PAGE: Partial<Record<BlockCategory, string>> = {
   interaction: 'operators-interaction',

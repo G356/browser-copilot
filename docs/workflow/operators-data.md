@@ -24,7 +24,7 @@ Adds records to the run's data table or writes a value into a variable. [Automa 
 - A record-shaped item such as `{"sku": "A-1"}` is appended as a new row. Generated workflows use this shape; the form does not produce it.
 - No output variable of its own. One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The stored list may also be a JSON string; imported workflows use that form and it is parsed the same way.
 - A stored `action: "append"` concatenates onto the variable's current value instead of replacing it. Only imported nodes carry that flag; the form always replaces.
@@ -50,7 +50,7 @@ Removes columns from the data table or deletes variables. [Automa reference](htt
 
 No output variable. One main output port; the run log reports how many columns and variables were removed.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - `[All columns]` replaces `dataTable` with an empty array, so the rows go away as well. Removing a named column keeps the rows and strips only that field.
 - Each entry is its own row with a remove button; an empty list is a no-op and the log says no delete entry was configured.
@@ -78,7 +78,7 @@ Collects the current run's log as text and stores it in a variable and, optional
 - One appended row `{ <column>: <log> }` when **Insert to table** is on and a column is named.
 - No fallback variable such as `lastLog` is written. One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The transcript is the lines emitted so far in this run, joined with newlines. Steps after this node are not included.
 - A non-empty workflow id fails the step with an explanation that past runs are not stored in either host. The editor has no workflow list, so the id field is a stub: leave it blank.
@@ -105,7 +105,7 @@ Takes a segment of a string variable or a sub-array of an array variable. [Autom
 - The segment is stored back into the same variable; there is no separate output-name field. A string yields a substring, an array a shorter array.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Indices follow JavaScript `slice` semantics: a negative index counts from the end, and an end before the start yields an empty value.
 - A missing variable, or one holding a number or object, fails the step instead of producing an empty string.
@@ -129,7 +129,7 @@ Adds a fixed amount to a numeric variable, starting from zero when the variable 
 - The same variable, updated. The run log prints `name = value`.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A variable that is absent starts at `0`, which makes this operator usable as a loop counter without an initialiser.
 - A current value that is not numeric collapses to `0` on the way through, because the computed `NaN` is replaced rather than stored. Keep the variable numeric.
@@ -157,7 +157,7 @@ Applies a regular expression to a text variable and keeps either the matches or 
 - With `replace`, the rewritten string.
 - Written back to the same variable; there is no separate output-name field. One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Without the `g` flag only the first hit is collected. With no hit at all the value becomes `[]`.
 - An invalid pattern fails the step and leaves the variable untouched, so a later step cannot silently read a stale value.
@@ -190,7 +190,7 @@ Renames fields of table rows or of an array held in a variable. [Automa referenc
 - `{{<name>}}` when **Assign to a variable** is on.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - With **Data source** = `Table` the mapped rows are **not** written back into the table. Turn on **Assign to a variable** (or read `{{lastMappedData}}`) to keep the result.
 - **Insert to table** and **Select column** are persisted so imported workflows keep their settings, but this build performs no table write for them.
@@ -224,7 +224,7 @@ Orders the data table or an array held in a variable, optionally by up to three 
 - The run log reports the leading property and the row count.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - With **Sort by the item's property** off, or with no property rows, the whole item is compared directly. That is what a plain list of strings or numbers needs.
 - **Insert to table** and **Select column** are persisted but not applied: no column is written by this build. Use **Assign to a variable** to keep the result.
@@ -235,7 +235,7 @@ Orders the data table or an array held in a variable, optionally by up to three 
 
 ## Set variable
 
-Writes one or more workflow variables in a single step. Browser Copilot-only operator.
+Writes one or more workflow variables in a single step. Cogflo-only operator.
 
 ### Settings
 
@@ -250,7 +250,7 @@ Writes one or more workflow variables in a single step. Browser Copilot-only ope
 - Every named variable, holding its row's interpolated text.
 - No other output variable. One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Rows run in order, so `{{token}}` set on row one can be used as `Bearer {{token}}` on row two.
 - A node with no named row fails with a message that nothing was set, instead of running as a no-op.
@@ -261,7 +261,7 @@ Writes one or more workflow variables in a single step. Browser Copilot-only ope
 
 ## Get secret
 
-Copies stored credential fields into workflow variables at run time. Browser Copilot-only operator.
+Copies stored credential fields into workflow variables at run time. Cogflo-only operator.
 
 ### Settings
 
@@ -277,7 +277,7 @@ Copies stored credential fields into workflow variables at run time. Browser Cop
 - The run log names the field and the target variable and states that the value is hidden.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Values come from **Settings → Secrets**, which is the credential store described in [Workflow concepts](concepts.md#secrets). Nothing is embedded in the workflow JSON, and rotating a password there takes effect on the next run.
 - The stored reference is `credentialId::fieldKey`. A reference with no field key falls back to the entry's `password` field, then to its first field.
@@ -289,7 +289,7 @@ Copies stored credential fields into workflow variables at run time. Browser Cop
 
 ## Parse Excel
 
-Reads an `.xlsx` or `.csv` spreadsheet into row objects plus the raw cell grid. Browser Copilot-only operator.
+Reads an `.xlsx` or `.csv` spreadsheet into row objects plus the raw cell grid. Cogflo-only operator.
 
 ### Settings
 
@@ -313,7 +313,7 @@ Reads an `.xlsx` or `.csv` spreadsheet into row objects plus the raw cell grid. 
 - `{{lastExcelSheet}}`: the sheet that was read. For a CSV this is the file's base name.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - `user-select` opens a file picker during the run, so someone must be present. Unattended runs should use a relative path or a file from an earlier step.
 - A **Specific file path** miss names its cause instead of only saying "not found": no folder configured in Settings, a folder whose permission the browser revoked, a relative path that does not exist (same-named files elsewhere in the folder are listed, never guessed), or a download that has not finished — the read is retried for up to 10 seconds.

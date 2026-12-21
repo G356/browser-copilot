@@ -1,6 +1,6 @@
 # General operators
 
-This page covers the operators that start a workflow, connect runs, pause and export, and the utility blocks that sit around the main automation steps. Each section lists the settings the inspector exposes, the values the operator publishes, and the behavior that is specific to Browser Copilot. Shared inspector settings — **Description**, **Disable block**, **Block timeout**, and **On error** — are not repeated in every table; see [Workflow concepts](concepts.md) for variables, ports, errors, files, and trigger scheduling.
+This page covers the operators that start a workflow, connect runs, pause and export, and the utility blocks that sit around the main automation steps. Each section lists the settings the inspector exposes, the values the operator publishes, and the behavior that is specific to Cogflo. Shared inspector settings — **Description**, **Disable block**, **Block timeout**, and **On error** — are not repeated in every table; see [Workflow concepts](concepts.md) for variables, ports, errors, files, and trigger scheduling.
 
 <!-- operator:trigger -->
 
@@ -36,7 +36,7 @@ The entry point of a workflow. It carries the workflow's name and run settings, 
 
 No variables. One output port; the run starts here and follows that connection.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A workflow can hold several triggers. The **Workflow triggers** dialog adds, selects, and removes them; the first one is primary and is mirrored onto the workflow record. The last remaining trigger cannot be removed.
 - Trigger matching is performed by the extension, not by this block: interval, date, and weekday triggers are browser alarms, page triggers are injected observers, and startup, shortcut, and context-menu triggers are browser registrations. See [Workflow concepts](concepts.md).
@@ -65,7 +65,7 @@ Runs another saved workflow as a nested run, then continues on the main output. 
 
 No output variable. One main output port. The child starts at its own trigger and, in this build, shares the parent's variable bag, so values written by child steps remain visible to later parent steps.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Only **Workflow to execute** changes execution. The global-data and variable-insert settings are persisted for round-tripping but are not read by the nested-run path; variables already flow because the two runs share the same bag.
 - A stored workflow id that no longer resolves stays selectable instead of being silently rewritten, so opening and saving the form never drops the reference.
@@ -88,7 +88,7 @@ Pauses the run for a fixed time before the next step. [Automa reference](https:/
 
 No variables. One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A non-numeric or missing value falls back to 500 ms instead of failing the step.
 - The wait is abortable: stopping the run interrupts the delay immediately.
@@ -118,7 +118,7 @@ Writes the run's data table or one variable to a downloaded file. [Automa refere
 - `lastExportPath` — the file name, set only after a successful save.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - **Table** reads `dataTable`; an empty table fails the step instead of writing an empty file, and the error names the usual causes: no read step, no column, or a read that matched nothing.
 - **Variable** fails when the name is empty or the variable has no value. JSON export serializes the value; other formats convert it to text.
@@ -143,7 +143,7 @@ Bundles a set of steps into one node so a long canvas stays readable. The group 
 
 No variables. One main output port. An empty group is a pass-through.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - This block has no separate inspector. Its name and children are edited directly on the canvas node.
 - Children are not graph nodes. They are registered as transient steps while the group runs, appear individually in the run log, and are excluded from the completed-node ledger used by checkpoints.
@@ -172,7 +172,7 @@ Reads the system clipboard, or the current page selection, into a variable; or w
 - Insert: no variable. The result line confirms that the clipboard was written.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The read always writes a variable; **Assign to variable** only controls whether the name field is shown. An empty name is not an error because `lastClipboard` is the fallback.
 - The stored schema also carries `saveData` and `dataColumn`, but this form neither shows nor applies them; the clipboard block does not write the data table.
@@ -197,7 +197,7 @@ Pauses briefly so a navigation started by the previous step can settle, then wai
 
 No variables. One main output port. The result line reports that the page has loaded.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The step always waits 300 ms before listening, because a tab can still report `complete` for the page that is being navigated away from.
 - **Only continue a specific flow** and its block id are persisted for imported workflows but are ignored by this executor; there is no flow-level wait in this build.
@@ -223,7 +223,7 @@ Shows a desktop notification, and can forward the same text to a Feishu bot. [Au
 
 No variables. One main output port; the result line confirms that the notification was sent.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Title and message are interpolated before the notification is created.
 - This build always uses the extension's own icon (`icons/icon-48.png`). **Icon URL** and **Image URL** are kept for round-tripping but do not change the notification.
@@ -246,7 +246,7 @@ A free-form annotation placed on the canvas. It documents the workflow and has n
 
 No variables. One pass-through output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Width, height, color, font size, and the drawing flag are presentation fields stored with the note; they only affect how the annotation looks on the canvas.
 - The note text stays on the canvas in this build: the executor reads a legacy `text` key while the editor writes `note`, so nothing is printed to the run log.
@@ -272,7 +272,7 @@ Asks the run to stop itself, another workflow, or a named set of workflows. In t
 
 No variables. One main output port, which a stop action never reaches because the step throws.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Stopping a run belongs to the scheduler, and no block-reachable hook exists in this build. `stop-all`, `stop-current`, and `stop-specific` all fail the step rather than pretending the workflow stopped.
 - With **Throw error** on, the step throws **Error message** (or a generic message when it is empty). With it off, it throws a generic error that names the requested action.
@@ -292,7 +292,7 @@ Resolves the workflow's declared inputs before the following steps run. When the
 | Timeout (millisecond) (0 to disable) | Number | `60000` | How long the dialog waits before continuing with defaults. `0` waits as long as the service worker can stay alive (9 minutes). |
 | Parameters                           | List   | Empty   | Declared inputs; each entry has a name, a required flag, and an optional default.                                              |
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Downstream blocks can reference every declared parameter with `{{name}}`, and the `/` variable menu lists them once the prompt block is upstream.
 - Values can be set ahead of time from the workflow list's **Parameters** action or the editor toolbar's **Parameters** tab. A saved value is used by the run and is no longer asked for — which is what makes a scheduled run of a parameterized workflow work. Leave a field empty to keep being asked at run time.
@@ -304,7 +304,7 @@ Resolves the workflow's declared inputs before the following steps run. When the
 - The result line lists the resolved pairs as `name=value`, separated by `·`.
 - One main output port.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The dialog pre-fills each field with the scope's current value, then with the interpolated default; object values appear as formatted JSON.
 - A secret parameter is never sent to the dialog: its field starts blank, and leaving it blank keeps the value already stored. The run log masks secret values as `***`.
@@ -346,7 +346,7 @@ Sends an HTTP request to a remote endpoint and decodes the response into variabl
 - With **Save response to a table** on, rows are appended to **Column name**; an empty column logs an informational message and skips the write.
 - Two output ports: the main port for a successful response, and the fallback port for a transport error or a non-2xx status when that port is connected.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Only request failures use the fallback port. A configuration error — an unreadable URL, header, or body — fails the step even when a fallback edge exists.
 - `GET` and `HEAD` send no body. Other methods encode the body according to the selected content type.
@@ -359,7 +359,7 @@ Sends an HTTP request to a remote endpoint and decodes the response into variabl
 
 ## AI agent
 
-Reads an optional target element and hands it, together with your prompt, to a tool-calling AI agent. The agent returns a text answer and, when allowed, can act on the page. Browser Copilot-only operator.
+Reads an optional target element and hands it, together with your prompt, to a tool-calling AI agent. The agent returns a text answer and, when allowed, can act on the page. Cogflo-only operator.
 
 ### Settings
 
@@ -378,7 +378,7 @@ Reads an optional target element and hands it, together with your prompt, to a t
 - The agent's final answer as text, under **Output variable name** (default `{{lastAIAgent}}`).
 - One main output port. The block does not write the data table.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - With no target element, the agent reads the page through its tools; with a target, that element's text is read first and included in the task.
 - In read-only mode the agent can inspect the page and answer but cannot click, type, or navigate. In full-auto mode every action is written to the run log; there is no per-step confirmation.

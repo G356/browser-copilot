@@ -3,42 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Workflow documentation — Browser Copilot Docs</title>
+    <title>Workflow documentation — Cogflo Docs</title>
     <meta
       name="description"
-      content="Complete usage reference for the 63 workflow operators in Browser Copilot, including variables, data tables, loops, downloads, secrets, and AI features."
+      content="Complete usage reference for the 63 workflow operators in Cogflo, including variables, data tables, loops, downloads, secrets, and AI features."
     />
-    <link rel="canonical" href="https://dcc123456.github.io/browser-copilot/docs/index.html" />
-    <link
-      rel="alternate"
-      hreflang="en"
-      href="https://dcc123456.github.io/browser-copilot/docs/index.html"
-    />
+    <link rel="canonical" href="https://dcc123456.github.io/cogflo/docs/index.html" />
+    <link rel="alternate" hreflang="en" href="https://dcc123456.github.io/cogflo/docs/index.html" />
     <link
       rel="alternate"
       hreflang="zh-CN"
-      href="https://dcc123456.github.io/browser-copilot/docs/index-zh.html"
+      href="https://dcc123456.github.io/cogflo/docs/index-zh.html"
     />
     <link
       rel="alternate"
       hreflang="x-default"
-      href="https://dcc123456.github.io/browser-copilot/docs/index.html"
+      href="https://dcc123456.github.io/cogflo/docs/index.html"
     />
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="Workflow documentation — Browser Copilot Docs" />
+    <meta property="og:title" content="Workflow documentation — Cogflo Docs" />
     <meta
       property="og:description"
-      content="Complete usage reference for the 63 workflow operators in Browser Copilot, including variables, data tables, loops, downloads, secrets, and AI features."
+      content="Complete usage reference for the 63 workflow operators in Cogflo, including variables, data tables, loops, downloads, secrets, and AI features."
     />
-    <meta property="og:url" content="https://dcc123456.github.io/browser-copilot/docs/index.html" />
-    <meta property="og:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta property="og:url" content="https://dcc123456.github.io/cogflo/docs/index.html" />
+    <meta property="og:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Workflow documentation — Browser Copilot Docs" />
+    <meta name="twitter:title" content="Workflow documentation — Cogflo Docs" />
     <meta
       name="twitter:description"
-      content="Complete usage reference for the 63 workflow operators in Browser Copilot, including variables, data tables, loops, downloads, secrets, and AI features."
+      content="Complete usage reference for the 63 workflow operators in Cogflo, including variables, data tables, loops, downloads, secrets, and AI features."
     />
-    <meta name="twitter:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta name="twitter:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon-16.png" />
     <script src="https://cdn.tailwindcss.com"></script>
@@ -220,9 +216,7 @@
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <a href="../index.html" class="flex shrink-0 items-center gap-3">
           <img src="../icons/icon-32.png" alt="" class="h-8 w-8 shrink-0" />
-          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg"
-            >Browser Copilot</span
-          >
+          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg">Cogflo</span>
         </a>
         <div class="flex items-center gap-3 sm:gap-5 md:gap-6">
           <a href="index.html" class="text-sm text-ink">Docs</a>
@@ -240,7 +234,7 @@
             >中文</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="hidden rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-ink sm:inline-flex"
@@ -364,14 +358,14 @@
         <article class="docs-prose">
           <h1>Workflow documentation</h1>
           <p>
-            Browser Copilot workflows turn repeated browser work into a graph you can run, debug,
-            and reuse. You wire operators together on a canvas; each operator performs one step, and
-            variables carry data from one step to the next.
+            Cogflo workflows turn repeated browser work into a graph you can run, debug, and reuse.
+            You wire operators together on a canvas; each operator performs one step, and variables
+            carry data from one step to the next.
           </p>
           <p>
             This reference covers every operator that appears in the workflow palette, plus the
-            behavior that is specific to Browser Copilot: variable interpolation, the data table,
-            loops, error handling, downloads, secrets, and the AI features built into the editor.
+            behavior that is specific to Cogflo: variable interpolation, the data table, loops,
+            error handling, downloads, secrets, and the AI features built into the editor.
           </p>
           <p>
             New here? Read <a href="getting-started.html">Getting started</a> for a tour of the
@@ -419,8 +413,8 @@
             </table>
           </div>
           <p>
-            The 63 are 58 operators shared with the Automa catalog plus 5 Browser Copilot-only
-            operators: <code>ai-agent</code>, <code>ocr</code>, <code>set-variable</code>,
+            The 63 are 58 operators shared with the Automa catalog plus 5 Cogflo-only operators:
+            <code>ai-agent</code>, <code>ocr</code>, <code>set-variable</code>,
             <code>get-secret</code>, and <code>parse-excel</code>.
           </p>
           <p>
@@ -650,8 +644,8 @@
                 <tr>
                   <td><a href="operators-browser.html#operator-proxy">Proxy</a></td>
                   <td>
-                    Routes browser traffic through a proxy in Automa, but is unavailable in Browser
-                    Copilot's Manifest V3 build.
+                    Routes browser traffic through a proxy in Automa, but is unavailable in Cogflo's
+                    Manifest V3 build.
                   </td>
                   <td>
                     <span
@@ -748,7 +742,7 @@
                   <td>
                     Runs local Tesseract.js OCR on an image variable, a page element, or the
                     previous page snapshot. No upstream Automa page. This operator exists only in
-                    Browser Copilot.
+                    Cogflo.
                   </td>
                   <td>
                     <span
@@ -865,7 +859,7 @@
                   <td>
                     Reads an optional target element and hands it, together with your prompt, to a
                     tool-calling AI agent. The agent returns a text answer and, when allowed, can
-                    act on the page. Bro…
+                    act on the page. Cog…
                   </td>
                   <td></td>
                 </tr>
@@ -929,16 +923,15 @@
                 <tr>
                   <td><a href="operators-data.html#operator-set-variable">Set variable</a></td>
                   <td>
-                    Writes one or more workflow variables in a single step. Browser Copilot-only
-                    operator.
+                    Writes one or more workflow variables in a single step. Cogflo-only operator.
                   </td>
                   <td></td>
                 </tr>
                 <tr>
                   <td><a href="operators-data.html#operator-get-secret">Get secret</a></td>
                   <td>
-                    Copies stored credential fields into workflow variables at run time. Browser
-                    Copilot-only operator.
+                    Copies stored credential fields into workflow variables at run time. Cogflo-only
+                    operator.
                   </td>
                   <td></td>
                 </tr>
@@ -946,7 +939,7 @@
                   <td><a href="operators-data.html#operator-parse-excel">Parse Excel</a></td>
                   <td>
                     Reads an .xlsx or .csv spreadsheet into row objects plus the raw cell grid.
-                    Browser Copilot-only operator.
+                    Cogflo-only operator.
                   </td>
                   <td></td>
                 </tr>
@@ -1040,27 +1033,26 @@
           </p>
           <h2 id="upstream-attribution">Upstream attribution</h2>
           <p>
-            Browser Copilot keeps workflow JSON compatible with Automa, so operator names, field
-            names, and much of the general behavior come from the Automa project. Every shared
-            operator links to its Automa reference page under <strong>Resources</strong>.
+            Cogflo keeps workflow JSON compatible with Automa, so operator names, field names, and
+            much of the general behavior come from the Automa project. Every shared operator links
+            to its Automa reference page under <strong>Resources</strong>.
           </p>
           <p>
-            The prose on these pages is written for Browser Copilot and verified against this
-            repository; it is not copied from the Automa documentation. Where Browser Copilot
-            behaves differently, the operator page says so under
-            <strong>Browser Copilot notes</strong>.
+            The prose on these pages is written for Cogflo and verified against this repository; it
+            is not copied from the Automa documentation. Where Cogflo behaves differently, the
+            operator page says so under <strong>Cogflo notes</strong>.
           </p>
           <p>
             Four catalog operators have no upstream documentation page and are marked accordingly:
             <code>note</code>, <code>forward-page</code>, <code>save-local</code>, and
-            <code>read-page</code>. The five Browser Copilot-only operators are labelled as such and
-            never claim an upstream page.
+            <code>read-page</code>. The five Cogflo-only operators are labelled as such and never
+            claim an upstream page.
           </p>
           <h2 id="version-note">Version note</h2>
           <p>
-            These pages describe Browser Copilot 0.6.8. New operators and fields are added with the
-            feature; when a saved workflow was created by an older version, the inspector shows the
-            fields that version understood, and the runtime keeps the legacy shape working.
+            These pages describe Cogflo 0.6.8. New operators and fields are added with the feature;
+            when a saved workflow was created by an older version, the inspector shows the fields
+            that version understood, and the runtime keeps the legacy shape working.
           </p>
         </article>
         <details class="mt-4 rounded-xl border border-border bg-panel p-4 xl:hidden">
@@ -1099,7 +1091,7 @@
         </details>
         <div class="mt-12 border-t border-border pt-6 text-sm text-muted">
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/docs/workflow/README.md"
+            href="https://github.com/dcc123456/cogflo/blob/main/docs/workflow/README.md"
             target="_blank"
             rel="noopener noreferrer"
             class="text-accent hover:underline"
@@ -1159,21 +1151,24 @@
       <div
         class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row"
       >
-        <div class="flex items-center gap-3">
-          <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
-          <span class="text-sm text-muted">Browser Copilot</span>
+        <div class="flex flex-col items-center gap-1 md:items-start">
+          <div class="flex items-center gap-3">
+            <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
+            <span class="text-sm text-muted">Cogflo</span>
+          </div>
+          <span class="text-xs text-faint">Formerly Browser Copilot</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-muted">
           <a href="index.html" class="transition-colors hover:text-ink">Docs</a>
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"
             >GitHub</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/LICENSE"
+            href="https://github.com/dcc123456/cogflo/blob/main/LICENSE"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"

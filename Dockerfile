@@ -1,4 +1,4 @@
-# Browser Copilot runner — server image.
+# Cogflo runner — server image.
 # Base includes Playwright + Chromium + all OS deps; we add the repo and run
 # via tsx (no build step needed — the runner imports the pure engine sources).
 FROM mcr.microsoft.com/playwright:v1.59.1-noble

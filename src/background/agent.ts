@@ -423,7 +423,7 @@ export function buildSystemPrompt(options: {
   // dropping them here would leave that pointer dangling.
   if (options.mode === 'chat') {
     const identity =
-      'You are Browser Copilot, a browser-extension assistant in the side panel. Answer the user conversationally in their language. You cannot read or act on the page in this mode; keep it concise.'
+      'You are Cogflo, a browser-extension assistant in the side panel. Answer the user conversationally in their language. You cannot read or act on the page in this mode; keep it concise.'
     return options.activeSkill
       ? `${identity}\n\n${renderSkillPrompt(options.activeSkill)}`
       : identity
@@ -694,7 +694,7 @@ export const TOOLS: WireTool[] = [
     function: {
       name: 'read_selected_element',
       description:
-        'Read the elements picked with the Browser Copilot crosshair: `elements` and aligned `targets` carry selectors, tags, text, capped HTML and `annotation`; the first keeps `target`. Ctrl/Cmd+click or drag selects multiple. `stale` means the tab navigated. Read-only.',
+        'Read the elements picked with the Cogflo crosshair: `elements` and aligned `targets` carry selectors, tags, text, capped HTML and `annotation`; the first keeps `target`. Ctrl/Cmd+click or drag selects multiple. `stale` means the tab navigated. Read-only.',
       parameters: { type: 'object', properties: {} },
     },
   },

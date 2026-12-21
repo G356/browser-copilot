@@ -5,7 +5,7 @@
  * reads the active tab and writes the result to a variable, optionally
  * appending it into the data table so `export-data` has something to write.
  *
- * Not an Automa port — the block is a Browser Copilot extension, like `ocr`.
+ * Not an Automa port — the block is a Cogflo extension, like `ocr`.
  * Reuses the batch-A "assign to variable" / "insert to table" groups so its
  * collection controls match every other reading block.
  *

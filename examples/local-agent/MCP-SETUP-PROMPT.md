@@ -1,7 +1,7 @@
-# Browser Copilot MCP 接入提示词（让 AI 自助安装）
+# Cogflo MCP 接入提示词（让 AI 自助安装）
 
 把本文件的提示词交给你的编码 Agent（Claude Code / Codex / Trae 或其他支持 MCP 的
-AI 编程助手），它会替你完成 Browser Copilot 的 MCP 接入：检查环境 → 写入 MCP 配置 →
+AI 编程助手），它会替你完成 Cogflo 的 MCP 接入：检查环境 → 写入 MCP 配置 →
 引导你在浏览器里开启接入 → 验证链路。全程你只需要回答几个问题和在浏览器里点一次开关。
 
 ## 使用方法（二选一）
@@ -11,10 +11,10 @@ AI 编程助手），它会替你完成 Browser Copilot 的 MCP 接入：检查�
 
    ```text
    请阅读 examples/local-agent/MCP-SETUP-PROMPT.md，按其中的提示词完成
-   Browser Copilot 的 MCP 接入，逐步执行并在需要我操作时先询问我。
+   Cogflo 的 MCP 接入，逐步执行并在需要我操作时先询问我。
    ```
 
-> **前提**：Node.js ≥ 18；Chrome 已加载 Browser Copilot 插件。无需 Python、
+> **前提**：Node.js ≥ 18；Chrome 已加载 Cogflo 插件。无需 Python、
 > 无需 `npm install`、无需常驻服务。
 >
 > **相关文档**：[适配器说明](README.md) ·
@@ -26,7 +26,7 @@ AI 编程助手），它会替你完成 Browser Copilot 的 MCP 接入：检查�
 ## 提示词（中文，复制以下全部内容）
 
 ```text
-请帮我完成 Browser Copilot 插件（一个 Chrome 扩展）的 MCP 接入，让你获得一组
+请帮我完成 Cogflo 插件（一个 Chrome 扩展）的 MCP 接入，让你获得一组
 browser-copilot 浏览器工具：打开网址、读取页面、点击、填表、按键、切换标签页、执行
 JavaScript、识别图片/验证码文字、保存本地文件等。接入完成后，你就可以一边写代码、
 一边亲自操作我本机的 Chrome 浏览器来验证效果。
@@ -93,7 +93,7 @@ MCP 配置。写完后校验 JSON/TOML 合法性。完成后提醒我：需要�
 
 ## 第 3 步：引导我在浏览器里开启接入（必须人工完成）
 把下面步骤逐条展示给我，并等我回复「已完成」再继续：
-1. 保持 Chrome 运行，Browser Copilot 扩展已启用。
+1. 保持 Chrome 运行，Cogflo 扩展已启用。
 2. 打开插件侧边栏 → 设置 → 「本地 Agent 接入」卡片，打开开关。
 3. 适配器地址保持默认 ws://127.0.0.1:8765。
 4. 若第 1 步设置了令牌，把令牌值填入「共享令牌（可选）」输入框。
@@ -123,7 +123,7 @@ MCP 配置。写完后校验 JSON/TOML 合法性。完成后提醒我：需要�
 ## Prompt (English — copy everything below)
 
 ```text
-Please set up MCP access to the Browser Copilot Chrome extension for me, so you
+Please set up MCP access to the Cogflo Chrome extension for me, so you
 gain a set of browser-copilot browser tools: open URLs, read pages, click, fill
 forms, press keys, switch tabs, run JavaScript, recognize image/CAPTCHA text,
 and save local files. Once connected, you can write code and verify the result
@@ -193,7 +193,7 @@ restart you (new session / reload MCP) and wait for me before continuing.
 
 ## Step 3 — walk me through the browser switch (manual, I must do it)
 Show each item and wait for my "done":
-1. Keep Chrome running with the Browser Copilot extension enabled.
+1. Keep Chrome running with the Cogflo extension enabled.
 2. Open the side panel -> Settings -> "Local agent access" card, turn the
    switch on.
 3. Keep the adapter address ws://127.0.0.1:8765.

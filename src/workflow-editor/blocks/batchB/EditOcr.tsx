@@ -1,5 +1,5 @@
 /**
- * EditOcr — edit form for the local `ocr` block (Browser Copilot extension).
+ * EditOcr — edit form for the local `ocr` block (Cogflo extension).
  *
  * Input — one of three sources: an img-typed variable holding an image data
  * URL / bare base64 payload / http(s) link, an element on the page (img /

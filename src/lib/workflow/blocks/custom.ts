@@ -1,8 +1,8 @@
 /**
- * 本地（仅存在于 Browser Copilot）的块目录条目。
+ * 本地（仅存在于 Cogflo）的块目录条目。
  *
  * 生成的 {@link BLOCK_CATALOG}（`catalog.ts`，本项目自研目录，不依赖第三方
- * 工作流源）是自有的。因此仅在 Browser Copilot 中存在的块不会被加入其中，
+ * 工作流源）是自有的。因此仅在 Cogflo 中存在的块不会被加入其中，
  * 而是集中定义在此处，
  * 再由 `palette.ts` 合并进调色板/目录查询，其消费方式与目录块保持一致。
  *
@@ -14,7 +14,7 @@
 import type { BlockCatalogEntry } from './types'
 
 /**
- * Browser Copilot 扩展块，追加在目录之后。
+ * Cogflo 扩展块，追加在目录之后。
  * 其 id 不得与目录块 id 冲突，否则查询映射会相互覆盖。
  */
 export const CUSTOM_BLOCKS: BlockCatalogEntry[] = [

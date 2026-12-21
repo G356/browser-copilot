@@ -16,7 +16,7 @@
  *
  * @module lib/workflow/operator-guide
  */
-export const OPERATOR_GUIDE = `# 工作流算子指南（Browser Copilot）
+export const OPERATOR_GUIDE = `# 工作流算子指南（Cogflo）
 
 工作流是以 trigger 为起点的算子节点有向图。节点形如
 \`{ id, label: '<算子id>', position: {x,y}, data: { blockId: '<算子id>', ...参数 } }\`；

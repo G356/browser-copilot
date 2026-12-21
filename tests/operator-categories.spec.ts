@@ -59,7 +59,7 @@ describe('operator category menu', () => {
     }
   })
 
-  it('covers the Browser Copilot custom blocks, not just the vendored catalog', () => {
+  it('covers the Cogflo custom blocks, not just the vendored catalog', () => {
     // `ai-agent` / `ocr` / `set-variable` / `get-secret` are this project's own
     // blocks. A dispatch derived only from the vendored catalog would make them
     // unreachable.

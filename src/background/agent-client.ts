@@ -212,7 +212,7 @@ async function applyAgentList(value: unknown): Promise<void> {
   const pinned = settings.localAgentActiveAgent
   if (pinned && !agents.some((agent) => agent.id === pinned)) {
     console.warn(
-      `[Browser Copilot] local agent "${pinned}" is no longer connected; clearing the pinned selection.`,
+      `[Cogflo] local agent "${pinned}" is no longer connected; clearing the pinned selection.`,
     )
     await setSettings({ localAgentActiveAgent: '' })
     setStatus({ ...status, agents })

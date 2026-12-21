@@ -1,5 +1,5 @@
 /**
- * Migration: legacy Browser Copilot workflows and Automa-exported JSON both
+ * Migration: legacy Cogflo workflows and Automa-exported JSON both
  * load into the Automa-aligned node model.
  */
 import { describe, it, expect } from 'vitest'
@@ -149,7 +149,7 @@ describe('fromAutomaExport', () => {
     expect(result!.edges[0]!).toMatchObject({ source: '1', target: '2' })
   })
 
-  it('returns null for native Browser Copilot format', () => {
+  it('returns null for native Cogflo format', () => {
     expect(fromAutomaExport({ drawflow: { nodes: [], edges: [] } })).toBeNull()
   })
 

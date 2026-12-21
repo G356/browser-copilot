@@ -1,18 +1,21 @@
-# Browser Copilot
+# Cogflo
 
-[![Version](https://img.shields.io/github/v/release/dcc123456/browser-copilot?label=version&color=5b8cff)](https://github.com/dcc123456/browser-copilot/releases)
+[![Version](https://img.shields.io/github/v/release/dcc123456/cogflo?label=version&color=5b8cff)](https://github.com/dcc123456/cogflo/releases)
 [![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285f4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop)
 [![License](https://img.shields.io/badge/license-PolyForm--Noncommercial-6e40c9)](./LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/dcc123456/browser-copilot/ci.yml?label=ci)](https://github.com/dcc123456/browser-copilot/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/dcc123456/cogflo/ci.yml?label=ci)](https://github.com/dcc123456/cogflo/actions)
 
 [English](README.md) · **简体中文**
 
-**Browser Copilot 是一个面向 Chrome 和 Firefox 的 AI 浏览器自动化扩展。**
+> **更名说明：** 本项目原名 **Browser Copilot**，仓库地址为
+> [`dcc123456/browser-copilot`](https://github.com/dcc123456/browser-copilot)。旧仓库地址会自动重定向到当前仓库；已有安装保留扩展 ID 与数据。为兼容旧配置，包名 / MCP 服务名 / 存储目录 / 发布包文件名中的 `browser-copilot` 标识保持不变。
+
+**Cogflo 是一个面向 Chrome 和 Firefox 的 AI 浏览器自动化扩展。**
 它把自然语言浏览器 Agent、可视化工作流编辑器、定时任务和面向编码 Agent 的
 MCP 服务整合在一起；直接运行在你真实的浏览器里，复用现有标签页与登录状态，
 支持任意 OpenAI 兼容模型，数据保存在本机。
 
-打开侧边栏，用大白话说出需求，Browser Copilot 就会读取你正在看的页面并动手操作
+打开侧边栏，用大白话说出需求，Cogflo 就会读取你正在看的页面并动手操作
 ——点按钮、填表单、滚动、切换标签，一路走完下单、注册、配置等整段流程；你可以
 在旁边盯着有风险的动作逐个确认，也可以放手让它自动完成。
 
@@ -103,7 +106,7 @@ Firefox 128+ 使用单独的 `.xpi` 构建。
 **方式一：下载发行版（推荐）**
 
 1. 前往
-   [**Releases**](https://github.com/dcc123456/browser-copilot/releases) 页面。
+   [**Releases**](https://github.com/dcc123456/cogflo/releases) 页面。
    每个版本提供**三种产物**，按需选择：
    - `browser-copilot-<版本>-ocr.zip` —— **完整版**，内置本地 OCR
      （Tesseract.js）：工作流的 **OCR 识别**算子、离线验证码识别开箱即用。
@@ -127,8 +130,8 @@ Firefox 128+ 使用单独的 `.xpi` 构建。
 需要 **Node.js 20+** 和 `pnpm`（或 `npm`）。
 
 ```bash
-git clone git@github.com:dcc123456/browser-copilot.git
-cd browser-copilot
+git clone git@github.com:dcc123456/cogflo.git
+cd cogflo
 pnpm install
 pnpm run build
 ```
@@ -167,7 +170,7 @@ manifest 没有固定 `key`），因此把新文件覆盖进**当初加载的那
 2. 下载**同一变体**的新安装包，解压到一个临时目录。
 3. 关闭侧边栏，把旧目录里的**内容**替换成新版本的内容：先删掉旧文件再复制，
    或直接覆盖并选择「替换」。**保留这个文件夹本身和它的路径**，不要改名或移动。
-4. 打开 `chrome://extensions`，在 Browser Copilot 卡片上点**重新加载**。
+4. 打开 `chrome://extensions`，在 Cogflo 卡片上点**重新加载**。
    **不要点「移除」**——移除扩展会一并删除它的已存数据。
 5. 打开侧边栏，在**设置 → 更新**里确认版本号。从此以后新版本由自动更新处理。
 
@@ -262,16 +265,16 @@ manifest 没有固定 `key`），因此把新文件覆盖进**当初加载的那
 
 ### 与相近工具的区别
 
-| 工具                                                      | 主要方式                                   | Browser Copilot 的区别                                                                           |
-| --------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| **Browser Copilot**                                       | 在现有浏览器中结合 AI Agent 与可视化工作流 | 安装即用，集自然语言操作、可复用工作流、定时任务、技能与 MCP 接入于一体，数据本地保存            |
-| [Automa](https://github.com/AutomaApp/automa)             | 以块为基础的可视化浏览器工作流             | Browser Copilot 还能让 AI Agent 直接完成任务并生成工作流，同时支持导入 Automa JSON               |
-| [Playwright](https://github.com/microsoft/playwright)     | 代码优先的浏览器自动化与测试               | Browser Copilot 是带侧边栏和可视化编辑器的用户端扩展；可选 Runner 使用 Playwright 做服务器端执行 |
-| [Browser Use](https://github.com/browser-use/browser-use) | 用于构建 AI 浏览器 Agent 的开发者框架      | Browser Copilot 是安装即用的终端用户产品，直接操作真实浏览器，无需自行搭建 Python 应用           |
+| 工具                                                      | 主要方式                                   | Cogflo 的区别                                                                           |
+| --------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| **Cogflo**                                                | 在现有浏览器中结合 AI Agent 与可视化工作流 | 安装即用，集自然语言操作、可复用工作流、定时任务、技能与 MCP 接入于一体，数据本地保存   |
+| [Automa](https://github.com/AutomaApp/automa)             | 以块为基础的可视化浏览器工作流             | Cogflo 还能让 AI Agent 直接完成任务并生成工作流，同时支持导入 Automa JSON               |
+| [Playwright](https://github.com/microsoft/playwright)     | 代码优先的浏览器自动化与测试               | Cogflo 是带侧边栏和可视化编辑器的用户端扩展；可选 Runner 使用 Playwright 做服务器端执行 |
+| [Browser Use](https://github.com/browser-use/browser-use) | 用于构建 AI 浏览器 Agent 的开发者框架      | Cogflo 是安装即用的终端用户产品，直接操作真实浏览器，无需自行搭建 Python 应用           |
 
 要开发自定义自动化程序，选 Playwright 或 Browser Use；只要以块为中心的工作流扩展，
 选 Automa；希望直接描述任务、按需确认或自动执行，并把结果保存复用而不另搭 Agent 应用，
-选 Browser Copilot。
+选 Cogflo。
 
 ---
 
@@ -402,7 +405,7 @@ DeepSeek 与 OpenAI 的官方 API 是收费的；免费 DeepSeek/GPT 访问来�
 
 **技能像通用技能一样以文件保存。** 每个技能对应一个以其 slug 命名的文件夹，内含一份
 `SKILL.md`：YAML frontmatter（`name`、`description`、`autoMatch` 等）+ Markdown 正文指令。
-选定存储文件夹后，它们位于磁盘上的 `skills/<slug>/SKILL.md`，你可以直接手改，Browser Copilot
+选定存储文件夹后，它们位于磁盘上的 `skills/<slug>/SKILL.md`，你可以直接手改，Cogflo
 会读取最新内容；未选文件夹时回退到浏览器存储。
 
 ---
@@ -644,7 +647,7 @@ PR 供审核。对已有 listing 再次发布会更新它；**下架**会提交�
 
 ## 飞书接入
 
-Browser Copilot 能以两种相互独立的方式接入[飞书](https://www.feishu.cn)，都在**任务**标签配置：
+Cogflo 能以两种相互独立的方式接入[飞书](https://www.feishu.cn)，都在**任务**标签配置：
 
 - **主动通知（自定义机器人 webhook）。** 填入飞书群自定义机器人的 webhook 地址（以及可选的
   签名校验密钥），任何任务完成后都可以把结果发到那个群。不需要应用凭据，是"完成后告诉我一声"
@@ -664,7 +667,7 @@ Browser Copilot 能以两种相互独立的方式接入[飞书](https://www.feis
 
 ## Agent 接入（MCP）
 
-侧边栏不是唯一的入口。开启**本地 Agent 接入**后，Browser Copilot 会通过
+侧边栏不是唯一的入口。开启**本地 Agent 接入**后，Cogflo 会通过
 [MCP](https://modelcontextprotocol.io) 向同一台机器上的编码 agent 暴露一组浏览器
 工具——Claude Code、Codex、Trae 或任何 MCP 客户端都行。agent 由此可以打开网址、读取
 页面、点击、填表、按键、切换标签页、执行 JavaScript、识别验证码文字、保存文件——都发生
@@ -677,7 +680,7 @@ Claude Code / Codex / Trae   （MCP 客户端）
 mcp-server.mjs   （零依赖 Node 适配器，随插件内置、设置卡片一键导出）
      │  WebSocket · ws://127.0.0.1:8765   （仅回环）
      ▼
-Browser Copilot 插件   （在你的 Chrome 中实际执行每个调用）
+Cogflo 插件   （在你的 Chrome 中实际执行每个调用）
 ```
 
 **环境要求**：Node.js ≥ 18，且 Chrome 已加载本插件。适配器是一个零依赖文件
@@ -699,12 +702,12 @@ Browser Copilot 插件   （在你的 Chrome 中实际执行每个调用）
 > Codex / Trae 均可），AI 会引导你导出适配器并完成全部接入：
 >
 > ```text
-> 请帮我完成 Browser Copilot 插件的 MCP 接入。先在插件侧边栏「设置 → 本地 Agent 接入」
+> 请帮我完成 Cogflo 插件的 MCP 接入。先在插件侧边栏「设置 → 本地 Agent 接入」
 > 里打开开关，并点「导出适配器」把 mcp-server.mjs 保存到下载目录（browser-copilot/）；
 > 检查 Node.js 环境、向我询问可选共享令牌、用导出文件的绝对路径为你的客户端写入 MCP
 > 配置（卡片上有 Claude Code/Codex/Trae 现成片段可复制），最后用一次真实调用验证整条
 > 链路并汇报结果。完整安装指引在源码仓库的 examples/local-agent/MCP-SETUP-PROMPT.md
-> （https://github.com/dcc123456/browser-copilot/blob/main/examples/local-agent/MCP-SETUP-PROMPT.md），
+> （https://github.com/dcc123456/cogflo/blob/main/examples/local-agent/MCP-SETUP-PROMPT.md），
 > 找不到时不要臆测路径。
 > ```
 >
@@ -817,28 +820,28 @@ pnpm run package     # 构建全部产物 → releases/browser-copilot-<版本>-
 
 ## 常见问答
 
-### Browser Copilot 是做什么的？
+### Cogflo 是做什么的？
 
-Browser Copilot 用于 AI 浏览器自动化：读取和总结网页、填写表单、完成多步骤网页任务、
+Cogflo 用于 AI 浏览器自动化：读取和总结网页、填写表单、完成多步骤网页任务、
 录制可复用工作流、定时运行浏览器任务，以及让 MCP 客户端控制真实浏览器。
 
-### Browser Copilot 必须配置 API Key 吗？
+### Cogflo 必须配置 API Key 吗？
 
 必须。请在**设置 → 模型服务**添加你自己的 OpenAI 兼容服务（每个都需要 API 密钥），
 或通过 Ollama、LM Studio 接入本地模型并填任意占位密钥。全新安装没有任何已配置的服务。
 
-### Claude Code、Codex、Trae 能通过 Browser Copilot 控制 Chrome 吗？
+### Claude Code、Codex、Trae 能通过 Cogflo 控制 Chrome 吗？
 
 可以。打开**设置 → 本地 Agent 接入**，导出内置 MCP 适配器，把生成的配置加入 MCP
 客户端，即可读取页面、点击、填表、管理标签页，以及调用其他已启用的浏览器工具。
 
-### Browser Copilot 会把浏览数据上传到服务器吗？
+### Cogflo 会把浏览数据上传到服务器吗？
 
 项目没有账号系统、遥测或云服务器。只有完成当前任务所需的页面内容会发给你为该任务
 选择的模型服务商；页面文字必须留在本机时请使用本地模型。只有主动开启飞书集成后，
 任务结果才会发往飞书。
 
-### Browser Copilot 免费、开源吗？
+### Cogflo 免费、开源吗？
 
 个人、研究、教育和其他非商业用途免费。源码采用 PolyForm Noncommercial License 1.0.0，
 属于**源码可得（source-available），不是 OSI 认证的开源许可**。商业使用需要单独授权。

@@ -3,48 +3,48 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>通用算子 — Browser Copilot Docs</title>
+    <title>通用算子 — Cogflo Docs</title>
     <meta
       name="description"
       content="使用 13 个通用算子处理触发器、子工作流、HTTP 请求、通知、导出、分组与 AI Agent。"
     />
     <link
       rel="canonical"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-general-zh.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-general-zh.html"
     />
     <link
       rel="alternate"
       hreflang="en"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-general.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-general.html"
     />
     <link
       rel="alternate"
       hreflang="zh-CN"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-general-zh.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-general-zh.html"
     />
     <link
       rel="alternate"
       hreflang="x-default"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-general.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-general.html"
     />
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="通用算子 — Browser Copilot Docs" />
+    <meta property="og:title" content="通用算子 — Cogflo Docs" />
     <meta
       property="og:description"
       content="使用 13 个通用算子处理触发器、子工作流、HTTP 请求、通知、导出、分组与 AI Agent。"
     />
     <meta
       property="og:url"
-      content="https://dcc123456.github.io/browser-copilot/docs/operators-general-zh.html"
+      content="https://dcc123456.github.io/cogflo/docs/operators-general-zh.html"
     />
-    <meta property="og:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta property="og:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="通用算子 — Browser Copilot Docs" />
+    <meta name="twitter:title" content="通用算子 — Cogflo Docs" />
     <meta
       name="twitter:description"
       content="使用 13 个通用算子处理触发器、子工作流、HTTP 请求、通知、导出、分组与 AI Agent。"
     />
-    <meta name="twitter:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta name="twitter:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon-16.png" />
     <script src="https://cdn.tailwindcss.com"></script>
@@ -226,9 +226,7 @@
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <a href="../index-zh.html" class="flex shrink-0 items-center gap-3">
           <img src="../icons/icon-32.png" alt="" class="h-8 w-8 shrink-0" />
-          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg"
-            >Browser Copilot</span
-          >
+          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg">Cogflo</span>
         </a>
         <div class="flex items-center gap-3 sm:gap-5 md:gap-6">
           <a href="index-zh.html" class="text-sm text-ink">文档</a>
@@ -248,7 +246,7 @@
             >EN</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="hidden rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-ink sm:inline-flex"
@@ -372,7 +370,7 @@
           <h1>通用算子</h1>
           <p>
             本页介绍负责启动工作流、连接子流程、暂停与导出，以及围绕主要自动化步骤的通用算子。每一节都会说明检查器里可配置的字段、算子会写入的变量，以及
-            Browser Copilot
+            Cogflo
             特有的行为。<strong>描述</strong>、<strong>禁用算子</strong>、<strong>算子超时</strong>、<strong
               >出错时</strong
             >
@@ -533,7 +531,7 @@
             </div>
             <h3 id="输出">输出</h3>
             <p>不写变量。只有一个输出端口；运行从这里开始，并沿该连接继续。</p>
-            <h3 id="browser-copilot-说明">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明">Cogflo 说明</h3>
             <ul>
               <li>
                 一个工作流可以保存多个触发器。<strong>工作流触发器</strong>弹窗负责新增、选择和删除；第一个是主触发器，并会同步到工作流记录上。最后一个触发器不能删除。
@@ -619,7 +617,7 @@
             <p>
               不写输出变量。只有一个主输出端口。子工作流从自己的触发器开始，在本版本中与父运行共用同一个变量集合，因此子步骤写入的值对父工作流后续步骤仍然可见。
             </p>
-            <h3 id="browser-copilot-说明-2">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-2">Cogflo 说明</h3>
             <ul>
               <li>
                 只有<strong>要执行的工作流</strong>会影响执行。全局数据与变量插入相关设置会原样保存以便导入导出往返，但嵌套运行路径不读取它们；变量本来就能流动，因为两次运行共用同一个变量集合。
@@ -667,7 +665,7 @@
             </div>
             <h3 id="输出-3">输出</h3>
             <p>不写变量。只有一个主输出端口。</p>
-            <h3 id="browser-copilot-说明-3">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-3">Cogflo 说明</h3>
             <ul>
               <li>值不是数字或为空时回退到 500 毫秒，而不是让步骤失败。</li>
               <li>等待过程可中断：停止运行时延时立即结束。</li>
@@ -755,7 +753,7 @@
               <li><code>lastExportPath</code>：文件名，仅在保存成功后设置。</li>
               <li>一个主输出端口。</li>
             </ul>
-            <h3 id="browser-copilot-说明-4">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-4">Cogflo 说明</h3>
             <ul>
               <li>
                 <strong>数据表</strong>读取
@@ -820,7 +818,7 @@
             </div>
             <h3 id="输出-5">输出</h3>
             <p>不写变量。只有一个主输出端口。空分组相当于直通。</p>
-            <h3 id="browser-copilot-说明-5">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-5">Cogflo 说明</h3>
             <ul>
               <li>这个算子没有独立的检查器，名称和子步骤都直接在画布节点上编辑。</li>
               <li>
@@ -899,7 +897,7 @@
               <li>写入：不写变量，结果行确认已写入剪贴板。</li>
               <li>一个主输出端口。</li>
             </ul>
-            <h3 id="browser-copilot-说明-6">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-6">Cogflo 说明</h3>
             <ul>
               <li>
                 读取总会写入变量；<strong>赋值到变量</strong>只决定是否显示名称输入框。名称为空不算错误，因为有
@@ -959,7 +957,7 @@
             </div>
             <h3 id="输出-7">输出</h3>
             <p>不写变量。只有一个主输出端口。结果行会报告页面已加载。</p>
-            <h3 id="browser-copilot-说明-7">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-7">Cogflo 说明</h3>
             <ul>
               <li>
                 步骤总是先等 300 毫秒再开始监听，因为标签页可能仍在上一个页面报告
@@ -1029,7 +1027,7 @@
             </div>
             <h3 id="输出-8">输出</h3>
             <p>不写变量。只有一个主输出端口；结果行确认通知已发送。</p>
-            <h3 id="browser-copilot-说明-8">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-8">Cogflo 说明</h3>
             <ul>
               <li>标题和消息内容会先做变量插值，再创建通知。</li>
               <li>
@@ -1070,7 +1068,7 @@
             </div>
             <h3 id="输出-9">输出</h3>
             <p>不写变量。有一个直通输出端口。</p>
-            <h3 id="browser-copilot-说明-9">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-9">Cogflo 说明</h3>
             <ul>
               <li>
                 宽度、高度、颜色、字号和绘图标记是与便签一起保存的展示字段，只影响画布上的外观。
@@ -1142,7 +1140,7 @@
             </div>
             <h3 id="输出-10">输出</h3>
             <p>不写变量。只有一个主输出端口，但停止动作会抛错，因此不会走到该端口。</p>
-            <h3 id="browser-copilot-说明-10">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-10">Cogflo 说明</h3>
             <ul>
               <li>
                 停止运行属于调度器的职责，本版本的算子没有可达的调度器接口。<code>stop-all</code>、<code
@@ -1204,7 +1202,7 @@
                 </tbody>
               </table>
             </div>
-            <h3 id="browser-copilot-说明-11">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-11">Cogflo 说明</h3>
             <ul>
               <li>
                 后续节点可以用
@@ -1226,7 +1224,7 @@
               <li>结果行按 <code>名称=值</code> 列出已解析的输入，用 <code>·</code> 分隔。</li>
               <li>一个主输出端口。</li>
             </ul>
-            <h3 id="browser-copilot-说明-12">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-12">Cogflo 说明</h3>
             <ul>
               <li>
                 对话框会先用作用域中的当前值预填，其次才是插值后的默认值；对象值以格式化 JSON 显示。
@@ -1371,7 +1369,7 @@
                 状态且已连接回退端口时走回退端口。
               </li>
             </ul>
-            <h3 id="browser-copilot-说明-13">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-13">Cogflo 说明</h3>
             <ul>
               <li>
                 只有请求本身失败才会走回退端口。URL、请求头或请求体无法解析这类配置错误即使有回退连线也会让步骤失败。
@@ -1401,7 +1399,7 @@
             <h2 id="operator-ai-agent">AI 智能体</h2>
             <p>
               读取可选的目标元素，把它和你的提示词一起交给可调用工具的 AI
-              智能体。智能体返回文本答案，在允许时还可以操作页面。Browser Copilot 独有算子。
+              智能体。智能体返回文本答案，在允许时还可以操作页面。Cogflo 独有算子。
             </p>
             <h3 id="设置-13">设置</h3>
             <div class="table-wrap table-settings">
@@ -1471,7 +1469,7 @@
               </li>
               <li>一个主输出端口。该算子不写数据表。</li>
             </ul>
-            <h3 id="browser-copilot-说明-14">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-14">Cogflo 说明</h3>
             <ul>
               <li>
                 没有目标元素时，智能体通过工具自行读取页面；填写了目标元素时，会先读取该元素的文本并纳入任务。
@@ -1547,7 +1545,7 @@
         </details>
         <div class="mt-12 border-t border-border pt-6 text-sm text-muted">
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/docs/workflow/operators-general.zh-CN.md"
+            href="https://github.com/dcc123456/cogflo/blob/main/docs/workflow/operators-general.zh-CN.md"
             target="_blank"
             rel="noopener noreferrer"
             class="text-accent hover:underline"
@@ -1635,21 +1633,24 @@
       <div
         class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row"
       >
-        <div class="flex items-center gap-3">
-          <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
-          <span class="text-sm text-muted">Browser Copilot</span>
+        <div class="flex flex-col items-center gap-1 md:items-start">
+          <div class="flex items-center gap-3">
+            <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
+            <span class="text-sm text-muted">Cogflo</span>
+          </div>
+          <span class="text-xs text-faint">曾用名：Browser Copilot</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-muted">
           <a href="index-zh.html" class="transition-colors hover:text-ink">文档</a>
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"
             >GitHub</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/LICENSE"
+            href="https://github.com/dcc123456/cogflo/blob/main/LICENSE"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"

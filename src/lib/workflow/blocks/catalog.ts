@@ -1,5 +1,5 @@
 /**
- * Browser Copilot block catalog. Authored from scratch for Browser Copilot;
+ * Cogflo block catalog. Authored from scratch for Cogflo;
  * not derived from any third-party workflow source. Licensed under the
  * repository LICENSE (SPDX: PolyForm-Noncommercial-1.0.0).
  *
@@ -1161,7 +1161,7 @@ export const BLOCK_CATALOG: BlockCatalogEntry[] = [
     data: {
       disableBlock: false,
       findBy: 'cssSelector',
-      // Source: 'user-select' (native picker in the Browser Copilot UI),
+      // Source: 'user-select' (native picker in the Cogflo UI),
       // 'workflow-file' (a file already in a Workflow variable),
       // 'latest-download' (newest matching file anywhere under the download
       // folders, subfolders included) or 'file-path' (one concrete file, named

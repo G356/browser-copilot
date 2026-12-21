@@ -44,7 +44,7 @@
 
   <!-- Title -->
   <text x="600" y="310" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="56" font-weight="700" fill="#e9ecf2">
-    Browser Copilot
+    Cogflo
   </text>
 
   <!-- Subtitle with gradient -->

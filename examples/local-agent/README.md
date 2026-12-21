@@ -1,12 +1,12 @@
-# Browser Copilot — 本地 Agent MCP 适配器（mcp-server.mjs）
+# Cogflo — 本地 Agent MCP 适配器（mcp-server.mjs）
 
-`mcp-server.mjs` 是一个**零依赖**的 Node.js 本地适配器：它一边作为 MCP stdio 服务端被编码 Agent（Claude Code / Trae / Codex）自动拉起，另一边作为 WebSocket 服务端（仅回环 `ws://127.0.0.1:8765`）接收 Browser Copilot 插件的主动连接。插件是 MV3 Chrome 扩展，无法监听 TCP 端口，所以它作为 WebSocket 客户端“向外拨号”连到本适配器；编码 Agent 的每一次浏览器工具调用（MCP 工具）都由适配器通过这条 WebSocket 连接转发给插件执行，结果再原路返回。
+`mcp-server.mjs` 是一个**零依赖**的 Node.js 本地适配器：它一边作为 MCP stdio 服务端被编码 Agent（Claude Code / Trae / Codex）自动拉起，另一边作为 WebSocket 服务端（仅回环 `ws://127.0.0.1:8765`）接收 Cogflo 插件的主动连接。插件是 MV3 Chrome 扩展，无法监听 TCP 端口，所以它作为 WebSocket 客户端“向外拨号”连到本适配器；编码 Agent 的每一次浏览器工具调用（MCP 工具）都由适配器通过这条 WebSocket 连接转发给插件执行，结果再原路返回。
 
 > 📦 **使用安装包（release zip），没有源码？** 无需克隆仓库：打开插件设置 →「本地 Agent 接入」卡片，点击**导出适配器**，适配器会保存到系统下载目录的 `browser-copilot/mcp-server.mjs`，各 Agent 配置片段中的绝对路径也会自动回填。下文中的 `public/mcp-server.mjs` 路径仅适用于源码用户，安装包用户请统一替换为导出文件的绝对路径。
 
 ```
 ┌────────────────────┐  stdio (JSON-RPC 2.0)  ┌───────────────────────┐  WS JSON  ┌───────────────────────────┐
-│   编码 Agent        │ ──── 工具调用 ───────▶ │  本地适配器             │ ────────▶ │   Browser Copilot 插件     │
+│   编码 Agent        │ ──── 工具调用 ───────▶ │  本地适配器             │ ────────▶ │   Cogflo 插件     │
 │ Claude Code / Trae │ ◀─── 返回结果 ───────── │  mcp-server.mjs       │ ◀────────  │   (MV3 扩展，WS 客户端)    │
 │ / Codex (MCP 客户端)│                        │  MCP stdio + WS 服务端 │           │   在浏览器中实际执行操作     │
 └────────────────────┘                        └───────────────────────┘           └───────────────────────────┘
@@ -17,12 +17,12 @@
 > ⚡ **想省事？** 把下面一行复制给你的编码 Agent（Claude Code / Codex / Trae 均可），AI 会自动读取 [MCP-SETUP-PROMPT.md](MCP-SETUP-PROMPT.md) 并完成下面的安装与验证：
 >
 > ```text
-> 请阅读 examples/local-agent/MCP-SETUP-PROMPT.md，按其中的提示词完成 Browser Copilot 的 MCP 接入；需要我在浏览器里操作时先询问我。
+> 请阅读 examples/local-agent/MCP-SETUP-PROMPT.md，按其中的提示词完成 Cogflo 的 MCP 接入；需要我在浏览器里操作时先询问我。
 > ```
 >
 > Claude Code 用户也可以用 Claude 专用版：[AUTO-SETUP-PROMPT.md](AUTO-SETUP-PROMPT.md)。
 
-1. **安装并启用插件**：在 Chrome 中加载 Browser Copilot 扩展，打开设置，开启 **“本地 Agent 接入 / Local agent access”**（地址默认 `ws://127.0.0.1:8765`）。可选：在插件设置里配置一个**共享 token**，并把它同步到下面 MCP 配置的 `BROWSER_COPILOT_TOKEN`（token 会附加到每个转发给插件的请求上）。
+1. **安装并启用插件**：在 Chrome 中加载 Cogflo 扩展，打开设置，开启 **“本地 Agent 接入 / Local agent access”**（地址默认 `ws://127.0.0.1:8765`）。可选：在插件设置里配置一个**共享 token**，并把它同步到下面 MCP 配置的 `BROWSER_COPILOT_TOKEN`（token 会附加到每个转发给插件的请求上）。
 2. **给编码 Agent 添加一条 stdio MCP 配置**，命令 `node`、参数指向本文件的绝对路径（见下方各 Agent 的配置片段）。
 3. **启动编码 Agent**：它会通过 stdio 自动拉起本适配器；插件检测到地址可连接后会自动重连（带退避重试）到 `ws://127.0.0.1:8765`。之后浏览器工具就会以 MCP 工具的形式出现在你的 Agent 里。
 
@@ -52,7 +52,7 @@ node public/mcp-server.mjs --standalone
 
 默认情况下所有连接共享同一个目标窗口。要让多个助手**并发操作不同的浏览器窗口且互不干扰**：
 
-1. 在希望某个助手操作的浏览器窗口里打开 Browser Copilot 侧栏（或保持最小化浮窗）。
+1. 在希望某个助手操作的浏览器窗口里打开 Cogflo 侧栏（或保持最小化浮窗）。
 2. 打开该窗口的**设置 → 本地 Agent 接入**，在「将连接分配到窗口」区域把对应连接分配给**本窗口**。
 3. 对每个助手 / 窗口重复以上操作。一个窗口可分配多个连接；一个连接同一时刻只属于一个窗口。
 
@@ -112,7 +112,7 @@ args = ["<绝对路径>/mcp-server.mjs"]
 打开 **MCP 设置面板 → 添加 stdio MCP server**：
 
 - command：`node`
-- args：指向 `mcp-server.mjs` 的绝对路径（源码用户例如 `["d:\\works\\...\\browser-copilot\\public\\mcp-server.mjs"]`；安装包用户用设置卡片导出的路径，例如 `["C:\\Users\\you\\Downloads\\browser-copilot\\mcp-server.mjs"]`）
+- args：指向 `mcp-server.mjs` 的绝对路径（源码用户例如 `["d:\\works\\...\\cogflo\\public\\mcp-server.mjs"]`；安装包用户用设置卡片导出的路径，例如 `["C:\\Users\\you\\Downloads\\browser-copilot\\mcp-server.mjs"]`）
 - （可选）环境变量：`BROWSER_COPILOT_TOKEN=your-token`
 
 ## WS JSON 协议（对称 JSON 文本帧）

@@ -406,7 +406,7 @@ function pullTitle(meta: MarketplaceMeta): string {
 
 function pullBody(meta: MarketplaceMeta, isPublic: boolean): string {
   const lines = [
-    'Published from Browser Copilot.',
+    'Published from Cogflo.',
     '',
     meta.description || '_No description provided._',
     '',
@@ -430,7 +430,7 @@ function pullBody(meta: MarketplaceMeta, isPublic: boolean): string {
   lines.push(
     '',
     isPublic
-      ? '<sub>Merging makes this workflow available to every Browser Copilot user.</sub>'
+      ? '<sub>Merging makes this workflow available to every Cogflo user.</sub>'
       : '<sub>Merging makes this workflow available to everyone with access to this repository.</sub>',
   )
   return lines.join('\n')
@@ -653,7 +653,7 @@ export async function unpublishWorkflow(
 
   const commitMessage = `Remove workflow: ${input.title} [wf:${input.slug}]`
   const body = [
-    'Unpublished from Browser Copilot.',
+    'Unpublished from Cogflo.',
     '',
     `- slug: \`${input.slug}\``,
     `- version files: ${blobs.length}`,

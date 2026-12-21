@@ -179,7 +179,7 @@ Credential fields are read by reference, so rotating a password in the Data tab 
 
 ## AI features
 
-Browser Copilot uses AI in several places. They are independent; none of them is required to run a workflow.
+Cogflo uses AI in several places. They are independent; none of them is required to run a workflow.
 
 | Feature           | Where it appears                        | What it does                                                                                                        |
 | ----------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -207,7 +207,7 @@ Trigger details:
 
 ## OCR build variants
 
-Browser Copilot ships in two build variants:
+Cogflo ships in two build variants:
 
 - **Full build** — includes Tesseract.js and its language data. [OCR text recognition](operators-browser.md#operator-ocr) works offline.
 - **Lite build** (`no-ocr`) — strips the OCR engine and language files. The OCR operator is shown as unavailable and refuses to run.

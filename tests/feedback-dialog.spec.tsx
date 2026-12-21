@@ -151,7 +151,7 @@ describe('feedback dialog', () => {
       jsonResponse(
         {
           number: 7,
-          html_url: 'https://github.com/dcc123456/browser-copilot/issues/7',
+          html_url: 'https://github.com/dcc123456/cogflo/issues/7',
         },
         { status: 201 },
       ),
@@ -162,7 +162,7 @@ describe('feedback dialog', () => {
     await submit()
 
     expect(calls).toHaveLength(1)
-    expect(calls[0]!.url).toBe('https://api.github.com/repos/dcc123456/browser-copilot/issues')
+    expect(calls[0]!.url).toBe('https://api.github.com/repos/dcc123456/cogflo/issues')
     expect(calls[0]!.init!.method).toBe('POST')
     const payload = JSON.parse(String(calls[0]!.init!.body)) as { title: string; body: string }
     expect(payload.title).toBe('Settings crashes')
@@ -174,7 +174,7 @@ describe('feedback dialog', () => {
 
     expect(container.textContent).toContain('Issue #7 was created.')
     expect(container.querySelector('a')?.getAttribute('href')).toBe(
-      'https://github.com/dcc123456/browser-copilot/issues/7',
+      'https://github.com/dcc123456/cogflo/issues/7',
     )
   })
 

@@ -10,7 +10,7 @@ import { UpdateApplyError } from '../src/lib/update/types'
 
 const MANIFEST = JSON.stringify({
   manifest_version: 3,
-  name: 'Browser Copilot',
+  name: 'Cogflo',
   version: '0.6.8',
 })
 
@@ -117,7 +117,7 @@ describe('planInstall', () => {
 
 describe('validateArchiveManifest', () => {
   const expectOcr = {
-    expectedName: 'Browser Copilot',
+    expectedName: 'Cogflo',
     expectedVersion: '0.6.8',
     expectNoOcr: false,
   }
@@ -150,7 +150,7 @@ describe('validateArchiveManifest', () => {
     expect(
       applyCode(() =>
         validateArchiveManifest(
-          JSON.stringify({ manifest_version: 2, name: 'Browser Copilot', version: '0.6.8' }),
+          JSON.stringify({ manifest_version: 2, name: 'Cogflo', version: '0.6.8' }),
           expectOcr,
         ),
       ),
@@ -163,7 +163,7 @@ describe('validateArchiveManifest', () => {
     expect(
       applyCode(() =>
         validateArchiveManifest(
-          JSON.stringify({ manifest_version: 3, name: 'Browser Copilot', version: '0.6.7' }),
+          JSON.stringify({ manifest_version: 3, name: 'Cogflo', version: '0.6.7' }),
           expectOcr,
         ),
       ),
@@ -178,7 +178,7 @@ describe('validateArchiveManifest', () => {
 
 describe('validateInstallFolderManifest', () => {
   const expectation = {
-    expectedName: 'Browser Copilot',
+    expectedName: 'Cogflo',
     currentVersion: '0.6.7',
     targetVersion: '0.6.8',
     expectNoOcr: false,
@@ -188,7 +188,7 @@ describe('validateInstallFolderManifest', () => {
     expect(() => validateInstallFolderManifest(MANIFEST, expectation)).not.toThrow()
     expect(() =>
       validateInstallFolderManifest(
-        JSON.stringify({ manifest_version: 3, name: 'Browser Copilot', version: '0.6.7' }),
+        JSON.stringify({ manifest_version: 3, name: 'Cogflo', version: '0.6.7' }),
         expectation,
       ),
     ).not.toThrow()
@@ -206,7 +206,7 @@ describe('validateInstallFolderManifest', () => {
     expect(
       applyCode(() =>
         validateInstallFolderManifest(
-          JSON.stringify({ manifest_version: 3, name: 'Browser Copilot', version: '0.5.0' }),
+          JSON.stringify({ manifest_version: 3, name: 'Cogflo', version: '0.5.0' }),
           expectation,
         ),
       ),
@@ -216,7 +216,7 @@ describe('validateInstallFolderManifest', () => {
         validateInstallFolderManifest(
           JSON.stringify({
             manifest_version: 3,
-            name: 'Browser Copilot',
+            name: 'Cogflo',
             version: '0.6.7',
             version_name: '0.6.7 (no OCR)',
           }),

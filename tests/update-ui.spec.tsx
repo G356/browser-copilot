@@ -24,7 +24,7 @@ beforeAll(() => {
 })
 
 const ASSET_URL =
-  'https://github.com/dcc123456/browser-copilot/releases/download/v0.6.8/browser-copilot-0.6.8-ocr.zip'
+  'https://github.com/dcc123456/cogflo/releases/download/v0.6.8/browser-copilot-0.6.8-ocr.zip'
 
 function availableState(): UpdateState {
   return {
@@ -34,7 +34,7 @@ function availableState(): UpdateState {
       version: '0.6.8',
       tag: 'v0.6.8',
       name: 'v0.6.8',
-      htmlUrl: 'https://github.com/dcc123456/browser-copilot/releases/tag/v0.6.8',
+      htmlUrl: 'https://github.com/dcc123456/cogflo/releases/tag/v0.6.8',
       notes: 'Fixes and polish.',
       publishedAt: '2026-10-21T00:00:00Z',
     },
@@ -90,7 +90,7 @@ function installChrome(options: StubOptions = {}): StubHandles {
     runtime: {
       getManifest: () => ({
         manifest_version: 3,
-        name: 'Browser Copilot',
+        name: 'Cogflo',
         version: manifestVersion,
       }),
       sendMessage: sendMessageSpy,
@@ -224,7 +224,7 @@ describe('the update banner', () => {
     expect(container.textContent).toContain('cannot update itself in place')
     await click(buttonByLabel(container, 'Open release page'))
     expect(createTabSpy).toHaveBeenCalledWith({
-      url: 'https://github.com/dcc123456/browser-copilot/releases/tag/v0.6.8',
+      url: 'https://github.com/dcc123456/cogflo/releases/tag/v0.6.8',
     })
   })
 })

@@ -123,7 +123,7 @@ export default defineManifest(((env: ConfigEnv) => {
     })),
     web_accessible_resources: WEB_ACCESSIBLE_RESOURCES,
     action: {
-      default_title: 'Open Browser Copilot',
+      default_title: 'Open Cogflo',
       default_icon: ICONS,
     },
     side_panel: {

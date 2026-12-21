@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Only the latest released version of Browser Copilot receives security fixes.
+Only the latest released version of Cogflo receives security fixes.
 
 ## Reporting a vulnerability
 
 Please **do not** open a public issue for security problems.
 
-Report privately through GitHub's [private vulnerability reporting](https://github.com/dcc123456/browser-copilot/security/advisories)
+Report privately through GitHub's [private vulnerability reporting](https://github.com/dcc123456/cogflo/security/advisories)
 on this repository. Include:
 
 - the affected component (extension, runner/server, or both),

@@ -1,19 +1,25 @@
-# Browser Copilot
+# Cogflo
 
-[![Version](https://img.shields.io/github/v/release/dcc123456/browser-copilot?label=version&color=5b8cff)](https://github.com/dcc123456/browser-copilot/releases)
+[![Version](https://img.shields.io/github/v/release/dcc123456/cogflo?label=version&color=5b8cff)](https://github.com/dcc123456/cogflo/releases)
 [![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285f4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop)
 [![License](https://img.shields.io/badge/license-PolyForm--Noncommercial-6e40c9)](./LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/dcc123456/browser-copilot/ci.yml?label=ci)](https://github.com/dcc123456/browser-copilot/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/dcc123456/cogflo/ci.yml?label=ci)](https://github.com/dcc123456/cogflo/actions)
 
 **English** · [简体中文](README.zh-CN.md)
 
-**Browser Copilot is an AI browser-automation extension for Chrome and Firefox.**
+> **Renamed:** This project was previously **Browser Copilot** at
+> [`dcc123456/browser-copilot`](https://github.com/dcc123456/browser-copilot). The old
+> repository URL redirects here. Existing installs keep their extension ID and data;
+> legacy identifiers (`browser-copilot` package/MCP names, storage folders, and
+> release archive filenames) remain for compatibility.
+
+**Cogflo is an AI browser-automation extension for Chrome and Firefox.**
 It combines a natural-language browser agent, a visual workflow builder, scheduled
 tasks, and an MCP server for coding agents. It runs in your real browser with
 your existing tabs and login sessions, supports any OpenAI-compatible model,
 and keeps your data on your machine.
 
-Open the side panel, ask in plain language, and Browser Copilot reads the page
+Open the side panel, ask in plain language, and Cogflo reads the page
 you're on and takes action — clicking buttons, filling forms, scrolling,
 switching tabs, walking through a whole checkout or setup flow — while you
 watch or stay hands-off.
@@ -104,7 +110,7 @@ panels). Firefox 128+ is served by a separate `.xpi` build.
 **Option A — download a release (recommended):**
 
 1. Go to the
-   [**Releases**](https://github.com/dcc123456/browser-copilot/releases) page.
+   [**Releases**](https://github.com/dcc123456/cogflo/releases) page.
    Every release ships **three builds** — pick one:
    - `browser-copilot-<version>-ocr.zip` — **full build** with local OCR
      (Tesseract.js): the workflow **OCR text recognition** operator and offline
@@ -133,8 +139,8 @@ panels). Firefox 128+ is served by a separate `.xpi` build.
 Requires **Node.js 20+** and `pnpm` (or `npm`).
 
 ```bash
-git clone git@github.com:dcc123456/browser-copilot.git
-cd browser-copilot
+git clone git@github.com:dcc123456/cogflo.git
+cd cogflo
 pnpm install
 pnpm run build
 ```
@@ -184,7 +190,7 @@ creates a second, empty extension.
 3. Close the side panel. Replace the **contents** of the old folder with the new
    build's contents: delete the old files first, or copy over them choosing
    "replace". Keep the folder itself and its path — do not rename or move it.
-4. Open `chrome://extensions` and press **Reload** on the Browser Copilot card.
+4. Open `chrome://extensions` and press **Reload** on the Cogflo card.
    Do **not** press **Remove**: removing an extension deletes its stored data.
 5. Open the side panel and confirm the version under **Settings → Updates**.
    From this point on the automatic updater handles later versions.
@@ -302,12 +308,12 @@ Chrome is open).
 
 ### How it compares
 
-| Tool                                                      | Primary approach                                         | Where Browser Copilot differs                                                                                                            |
-| --------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Browser Copilot**                                       | AI agent + visual workflows inside your existing browser | Ready-to-install extension, natural-language actions, reusable workflows, schedules, skills, and MCP access in one local-first tool      |
-| [Automa](https://github.com/AutomaApp/automa)             | Visual, block-based browser workflows                    | Browser Copilot also lets an AI agent perform tasks and generate workflows, and imports Automa JSON                                      |
-| [Playwright](https://github.com/microsoft/playwright)     | Code-first browser automation and testing                | Browser Copilot is a user-facing extension with a side panel and visual editor; its optional Runner uses Playwright for server execution |
-| [Browser Use](https://github.com/browser-use/browser-use) | Developer framework for building AI browser agents       | Browser Copilot is an installable end-user product for your real browser, with no Python application to build                            |
+| Tool                                                      | Primary approach                                         | Where Cogflo differs                                                                                                                |
+| --------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Cogflo**                                                | AI agent + visual workflows inside your existing browser | Ready-to-install extension, natural-language actions, reusable workflows, schedules, skills, and MCP access in one local-first tool |
+| [Automa](https://github.com/AutomaApp/automa)             | Visual, block-based browser workflows                    | Cogflo also lets an AI agent perform tasks and generate workflows, and imports Automa JSON                                          |
+| [Playwright](https://github.com/microsoft/playwright)     | Code-first browser automation and testing                | Cogflo is a user-facing extension with a side panel and visual editor; its optional Runner uses Playwright for server execution     |
+| [Browser Use](https://github.com/browser-use/browser-use) | Developer framework for building AI browser agents       | Cogflo is an installable end-user product for your real browser, with no Python application to build                                |
 
 Choose Playwright or Browser Use when you are building a custom automation
 program. Choose Automa for a block-first workflow extension. Choose Browser
@@ -495,7 +501,7 @@ beforehand; full instructions load on demand.
 named by its slug, holding a `SKILL.md` with YAML frontmatter (`name`,
 `description`, `autoMatch`, …) and a Markdown body with the instructions. Once a
 storage folder is set, they live at `skills/<slug>/SKILL.md` on your disk — you
-can hand-edit them there and Browser Copilot picks up the changes. Without a
+can hand-edit them there and Cogflo picks up the changes. Without a
 storage folder they fall back to browser storage.
 
 ---
@@ -707,7 +713,7 @@ than the newest three drop their variables.
 
 **Portability.** Export a single workflow or all of them as JSON, and import
 JSON back — including files exported from Automa itself. Older
-Browser Copilot workflow formats migrate automatically on load.
+Cogflo workflow formats migrate automatically on load.
 
 **Sharing.** A workflow card's publish action opens a pull request to the
 public marketplace or a connected team repository — see
@@ -833,7 +839,7 @@ it in a dialog.
 
 ## Feishu / Lark integration
 
-Browser Copilot can talk to [Feishu/Lark](https://www.feishu.cn) in two
+Cogflo can talk to [Feishu/Lark](https://www.feishu.cn) in two
 independent ways, configured on the **Tasks** tab:
 
 - **Outgoing notifications (custom-bot webhook).** Paste a Feishu group custom-bot
@@ -860,7 +866,7 @@ disappears.
 ## Agent integration (MCP)
 
 The side panel isn't the only way in. With **Local agent access** turned on,
-Browser Copilot exposes a set of browser tools over
+Cogflo exposes a set of browser tools over
 [MCP](https://modelcontextprotocol.io) to a coding agent running on the same
 machine — Claude Code, Codex, Trae, or any MCP client. The agent can then open
 URLs, read pages, click, fill forms, press keys, switch tabs, run JavaScript,
@@ -874,7 +880,7 @@ Claude Code / Codex / Trae   (MCP client)
 mcp-server.mjs   (zero-dependency Node adapter, bundled in the package, one-click export)
      │  WebSocket · ws://127.0.0.1:8765   (loopback only)
      ▼
-Browser Copilot extension   (executes every call in your Chrome)
+Cogflo extension   (executes every call in your Chrome)
 ```
 
 **Requirements.** Node.js ≥ 18 and the extension loaded in Chrome. The adapter
@@ -902,7 +908,7 @@ root after build); the file does not need to sit inside the extension folder.
 > the export and completes the whole integration:
 >
 > ```text
-> Please set up MCP access to the Browser Copilot Chrome extension for me.
+> Please set up MCP access to the Cogflo Chrome extension for me.
 > First turn on "Local agent access" in the extension panel under Settings,
 > and click "Export adapter" to save mcp-server.mjs to the browser-copilot/
 > folder under Downloads. Check the Node.js environment, ask me for an
@@ -911,7 +917,7 @@ root after build); the file does not need to sit inside the extension folder.
 > snippets are on that settings card), and verify the whole chain with a
 > live call before reporting back. The full guide lives in
 > examples/local-agent/MCP-SETUP-PROMPT.md in the source repository
-> (https://github.com/dcc123456/browser-copilot/blob/main/examples/local-agent/MCP-SETUP-PROMPT.md);
+> (https://github.com/dcc123456/cogflo/blob/main/examples/local-agent/MCP-SETUP-PROMPT.md);
 > do not guess paths.
 > ```
 >
@@ -1049,33 +1055,33 @@ settings changes apply without a reload.
 
 ## FAQ
 
-### What is Browser Copilot used for?
+### What is Cogflo used for?
 
-Browser Copilot is used for AI browser automation: reading and summarizing web
+Cogflo is used for AI browser automation: reading and summarizing web
 pages, filling forms, completing multi-step web tasks, recording reusable
 workflows, running scheduled browser jobs, and giving MCP clients control of a
 real browser.
 
-### Does Browser Copilot require an API key?
+### Does Cogflo require an API key?
 
 Yes. Add your own OpenAI-compatible provider in Settings → Models (each needs
 an API key), or connect a local model through Ollama or LM Studio with a
 placeholder key. A fresh install has no provider configured.
 
-### Can Claude Code, Codex, or Trae control Chrome through Browser Copilot?
+### Can Claude Code, Codex, or Trae control Chrome through Cogflo?
 
 Yes. Enable **Settings → Local agent access**, export the bundled MCP adapter,
 and add the generated configuration to your MCP client. The client can then
 read pages, click, fill forms, manage tabs, and run other enabled browser tools.
 
-### Does Browser Copilot send browsing data to a server?
+### Does Cogflo send browsing data to a server?
 
 The project has no account system, telemetry, or cloud server. Page content is
 sent only to the model provider you selected for the task. Use a local model
 when page text must stay on your machine. Feishu receives task results only if
 enabled.
 
-### Is Browser Copilot free and open source?
+### Is Cogflo free and open source?
 
 It is free for personal, research, educational, and other noncommercial use.
 The source is available under the PolyForm Noncommercial License 1.0.0, which

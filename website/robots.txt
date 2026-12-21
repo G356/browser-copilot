@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://dcc123456.github.io/browser-copilot/sitemap.xml
+Sitemap: https://dcc123456.github.io/cogflo/sitemap.xml

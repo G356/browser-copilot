@@ -4,7 +4,7 @@
  *
  * In Automa the workflow-level configuration (name, description, debug/log/
  * notification settings) lives with the trigger / workflow settings rather than
- * a separate sidebar tab, so Browser Copilot now shows this on the trigger
+ * a separate sidebar tab, so Cogflo now shows this on the trigger
  * block — the single block that represents "how this workflow starts and is
  * configured". The editor keeps workflow meta as the source of truth and passes
  * it in plus an `onMeta` patch channel (see {@link useWorkflowMetaContext}).

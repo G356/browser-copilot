@@ -2,7 +2,7 @@
  * Workflow data migration.
  *
  * Two conversions live here:
- * 1. `migrateWorkflow` — Browser Copilot's legacy workflow format (blocks
+ * 1. `migrateWorkflow` — Cogflo's legacy workflow format (blocks
  *    keyed by the old MVP ids like `click`/`fill` with `data.values`) into the
  *    interoperable model (the interoperable block ids like `event-click`/`forms`
  *    with the interoperable flat `data` fields such as `selector`/`findBy`).
@@ -31,7 +31,7 @@ import type { Workflow, WorkflowEdge, WorkflowNode, WorkflowTrigger } from './ty
 export { isTriggerNode }
 
 /**
- * Runtime interoperability alias map: legacy Browser Copilot block ids (the MVP
+ * Runtime interoperability alias map: legacy Cogflo block ids (the MVP
  * registry) -> the runtime block ids used by the engine and editor. This is an
  * alias remap at the runtime boundary, not a claim that the legacy ids are
  * "Automa original ids". Blocks whose runtime id already matches (delay,
@@ -527,7 +527,7 @@ export function fromAutomaExport(json: unknown): {
   const home = drawflow ? (drawflow.Home ?? drawflow.home) : null
   const homeData = isRecord(home) ? (home.data as Record<string, unknown> | undefined) : null
   // External import format: drawflow.Home.data is a node-id -> node map.
-  // Native Browser Copilot format uses a drawflow.nodes *array* — reject it.
+  // Native Cogflo format uses a drawflow.nodes *array* — reject it.
   if (!isRecord(homeData) || Array.isArray(drawflow?.nodes)) return null
   const rawNodes = homeData
 

@@ -6,8 +6,8 @@ import { UpdateFailure } from '../src/lib/update/types'
 const DIGEST = `sha256:${'a'.repeat(64)}`
 const VERSION = '0.6.8'
 const TAG = `v${VERSION}`
-const RELEASE_URL = `https://github.com/dcc123456/browser-copilot/releases/tag/${TAG}`
-const ASSET_BASE = `https://github.com/dcc123456/browser-copilot/releases/download/${TAG}`
+const RELEASE_URL = `https://github.com/dcc123456/cogflo/releases/tag/${TAG}`
+const ASSET_BASE = `https://github.com/dcc123456/cogflo/releases/download/${TAG}`
 
 function asset(name: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

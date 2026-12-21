@@ -406,7 +406,7 @@ setFinishedPersister((run: FinishedTask) => {
     ...(run.takeover ? { takeover: true } : {}),
     steps: run.steps,
   }).catch((error: unknown) => {
-    console.error('[Browser Copilot] could not persist finished run', error)
+    console.error('[Cogflo] could not persist finished run', error)
   })
 })
 
@@ -449,7 +449,7 @@ chrome.runtime.onInstalled.addListener(() => {
   // Force: a reload may have changed the installed version, which the 5-minute
   // freshness guard would otherwise mask with the previous state.
   void checkForUpdates({ force: true }).catch((error: unknown) =>
-    console.error('[Browser Copilot] update check failed', error),
+    console.error('[Cogflo] update check failed', error),
   )
   // Pre-compile the OCR WASM + language model in the offscreen document so the
   // first captcha read doesn't pay a multi-second cold start. Best effort.
@@ -457,14 +457,14 @@ chrome.runtime.onInstalled.addListener(() => {
     .then((s) => warmupOcr(s.ocrLanguage))
     .catch(() => {})
   void rescheduleAll().catch((error: unknown) =>
-    console.error('[Browser Copilot] could not reschedule tasks', error),
+    console.error('[Cogflo] could not reschedule tasks', error),
   )
   void rescheduleAllWorkflowTriggers().catch((error: unknown) =>
-    console.error('[Browser Copilot] could not reschedule workflow triggers', error),
+    console.error('[Cogflo] could not reschedule workflow triggers', error),
   )
   if (chrome.contextMenus) {
     void registerContextMenuWorkflows().catch((error: unknown) =>
-      console.error('[Browser Copilot] could not register context-menu workflows', error),
+      console.error('[Cogflo] could not register context-menu workflows', error),
     )
   }
 })
@@ -474,16 +474,16 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   ensureUpdateAlarm()
   void checkForUpdates().catch((error: unknown) =>
-    console.error('[Browser Copilot] update check failed', error),
+    console.error('[Cogflo] update check failed', error),
   )
   void getSettings()
     .then((s) => warmupOcr(s.ocrLanguage))
     .catch(() => {})
   void rescheduleAll().catch((error: unknown) =>
-    console.error('[Browser Copilot] could not reschedule tasks', error),
+    console.error('[Cogflo] could not reschedule tasks', error),
   )
   void rescheduleAllWorkflowTriggers().catch((error: unknown) =>
-    console.error('[Browser Copilot] could not reschedule workflow triggers', error),
+    console.error('[Cogflo] could not reschedule workflow triggers', error),
   )
   void feishuBot.reconcile()
   // Run workflows whose trigger block is "on-startup". Scoped to the plugin
@@ -492,9 +492,7 @@ chrome.runtime.onStartup.addListener(() => {
     .then((wfs) => {
       for (const wf of wfs) void runUnattendedWorkflowKeepalive(wf.id)
     })
-    .catch((error: unknown) =>
-      console.error('[Browser Copilot] on-startup workflows failed', error),
-    )
+    .catch((error: unknown) => console.error('[Cogflo] on-startup workflows failed', error))
   void initShortcutTriggers()
   void initElementChangeTriggers()
 })
@@ -523,7 +521,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
       // The retry alarm already waited out the backoff, so force past the guard.
       const force = alarm.name === UPDATE_RETRY_ALARM
       void checkForUpdates({ force }).catch((error: unknown) =>
-        console.error('[Browser Copilot] update check failed', error),
+        console.error('[Cogflo] update check failed', error),
       )
       return
     }
@@ -533,7 +531,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     }
     onAlarm(alarm)
   } catch (error) {
-    console.error('[Browser Copilot] alarm handler failed', alarm.name, error)
+    console.error('[Cogflo] alarm handler failed', alarm.name, error)
   }
 })
 
@@ -595,7 +593,7 @@ async function registerContextMenuWorkflows(): Promise<void> {
           contexts: contextMenuContextsOf(spec),
         })
       } catch (error) {
-        console.error('[Browser Copilot] could not create context menu item', wf.id, error)
+        console.error('[Cogflo] could not create context menu item', wf.id, error)
       }
     }
   }
@@ -665,7 +663,7 @@ async function runUnattendedWorkflowKeepalive(workflowId: string): Promise<void>
       error instanceof RunWindowUnavailableError && error.reason === 'cancelled'
         ? 'cancelled'
         : 'failed'
-    console.error('[Browser Copilot] unattended workflow run failed', workflowId, error)
+    console.error('[Cogflo] unattended workflow run failed', workflowId, error)
   } finally {
     if (lease) await releaseRunWindow(lease)
     finishRun(tracked.runId, { outcome })
@@ -793,7 +791,7 @@ if (chrome.contextMenus?.onClicked) {
         const menuTab = (info as { tab?: chrome.tabs.Tab }).tab
         if (matchedWorkflowId) await runWorkflowKeepalive(matchedWorkflowId, menuTab?.windowId)
       } catch (error) {
-        console.error('[Browser Copilot] context-menu workflow failed', error)
+        console.error('[Cogflo] context-menu workflow failed', error)
       }
     })()
   })
@@ -838,7 +836,7 @@ if (chrome.webNavigation?.onCommitted) {
         if (wf)
           await runWorkflowKeepalive(wf.id, isPluginWindow(navWindowId) ? navWindowId : undefined)
       } catch (error) {
-        console.error('[Browser Copilot] visit-web workflow failed', error)
+        console.error('[Cogflo] visit-web workflow failed', error)
       }
     })()
   })
@@ -880,15 +878,15 @@ initScopeWindowCleanup()
 // window does; and a previous worker may have died holding windows open.
 setRunWindowPruner(releaseWindowAutomationState)
 void recallRunWindowsOnWake().catch((error: unknown) =>
-  console.error('[Browser Copilot] could not reclaim run windows', error),
+  console.error('[Cogflo] could not reclaim run windows', error),
 )
 // Restore minimized-plugin marks (chrome.storage.session) after a worker restart.
 initPanelMinimize()
 void rescheduleAll().catch((error: unknown) =>
-  console.error('[Browser Copilot] could not reschedule tasks', error),
+  console.error('[Cogflo] could not reschedule tasks', error),
 )
 void rescheduleAllWorkflowTriggers().catch((error: unknown) =>
-  console.error('[Browser Copilot] could not reschedule workflow triggers', error),
+  console.error('[Cogflo] could not reschedule workflow triggers', error),
 )
 void feishuBot.reconcile()
 // Start/stop the outbound local-agent WebSocket on every worker wake.
@@ -953,7 +951,7 @@ chrome.action.onClicked.addListener((tab) => {
   // Surface a failure instead of hiding it: a silent catch here is what made an
   // earlier gesture bug invisible.
   opened.catch((error: unknown) => {
-    console.error('[Browser Copilot] could not open the side panel', error)
+    console.error('[Cogflo] could not open the side panel', error)
   })
 })
 
@@ -1219,10 +1217,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           void broadcastFloating(windowId, 'floating.hide')
         })
         .catch((error: unknown) => {
-          console.error(
-            '[Browser Copilot] could not reopen the side panel from the floating button',
-            error,
-          )
+          console.error('[Cogflo] could not reopen the side panel from the floating button', error)
         })
     }
     sendResponse({ ok: true })
@@ -1900,7 +1895,7 @@ async function handleCommand(
       try {
         await sendWebhookText(
           config.webhookUrl,
-          '✅ Browser Copilot 测试消息：飞书通知已连通。',
+          '✅ Cogflo 测试消息：飞书通知已连通。',
           config.webhookSecret,
         )
         return { type: 'feishu.test', ok: true }

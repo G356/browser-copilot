@@ -4,7 +4,7 @@
  * Automa stores the trigger INSIDE the graph as a `trigger` block whose
  * `data.triggers` lists how the workflow launches (manual / on-startup /
  * keyboard-shortcut / context-menu / visit-web / date / specific-day /
- * element-change). Browser Copilot also keeps the legacy flat `data.type` and a
+ * element-change). Cogflo also keeps the legacy flat `data.type` and a
  * top-level `workflow.trigger` mirror; `lib/workflow/triggers` folds all three
  * shapes into one spec list, and every listener here iterates the enabled specs
  * so a workflow can launch from more than one trigger.

@@ -25,12 +25,12 @@ export const VERSION = (
   }
 ).version
 
-export const NAME = 'Browser Copilot'
-export const SHORT_NAME = 'BCopilot'
+export const NAME = 'Cogflo'
+export const SHORT_NAME = 'Cogflo'
 export const DESCRIPTION =
   'A side-panel assistant that can read and act on the page you are looking at. Works with any OpenAI-compatible model.'
-export const AUTHOR = 'Browser Copilot'
-export const HOMEPAGE_URL = 'https://github.com/dcc123456/browser-copilot'
+export const AUTHOR = 'Cogflo'
+export const HOMEPAGE_URL = 'https://github.com/dcc123456/cogflo'
 
 /** Firefox pins the extension ID so storage and permissions survive reloads of a temporary add-on. */
 export const GECKO_ID = 'browser-copilot@dcc123456.github.io'

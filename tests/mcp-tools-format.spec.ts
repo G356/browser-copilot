@@ -308,11 +308,11 @@ describe('mcp-server tools/list wire format', () => {
       try {
         await waitForPort(port)
 
-        // --- 2. fake plugin: mirrors the REAL Browser Copilot plugin ------------
+        // --- 2. fake plugin: mirrors the REAL Cogflo plugin ------------
         // The real plugin sends `{ type: 'ping' }` on connect — no `id` field.
         // The adapter must still register this socket as "the plugin", otherwise
         // tools/list returns the static fallback and tools/call fails with
-        // "Browser Copilot 插件未连接".
+        // "Cogflo 插件未连接".
         const plugin = new WebSocket(`ws://127.0.0.1:${port}`)
         const pluginReady = new Promise<void>((resolve, reject) => {
           plugin.onopen = () => {

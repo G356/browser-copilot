@@ -151,19 +151,16 @@ describe('github client', () => {
 
   it('opens an issue with a JSON title and body', async () => {
     const { client, calls } = makeClient(() =>
-      jsonResponse(
-        { number: 42, html_url: 'https://github.com/dcc123456/browser-copilot/issues/42' },
-        201,
-      ),
+      jsonResponse({ number: 42, html_url: 'https://github.com/dcc123456/cogflo/issues/42' }, 201),
     )
     await expect(
-      client.createIssue('dcc123456', 'browser-copilot', { title: 'Settings', body: 'Steps' }),
+      client.createIssue('dcc123456', 'cogflo', { title: 'Settings', body: 'Steps' }),
     ).resolves.toEqual({
       number: 42,
-      html_url: 'https://github.com/dcc123456/browser-copilot/issues/42',
+      html_url: 'https://github.com/dcc123456/cogflo/issues/42',
     })
 
-    expect(calls[0]!.url).toBe('https://api.github.com/repos/dcc123456/browser-copilot/issues')
+    expect(calls[0]!.url).toBe('https://api.github.com/repos/dcc123456/cogflo/issues')
     expect(calls[0]!.init!.method).toBe('POST')
     const headers = calls[0]!.init!.headers as Record<string, string>
     expect(headers['Content-Type']).toBe('application/json')
@@ -174,7 +171,7 @@ describe('github client', () => {
     await expect(
       makeClient(() => jsonResponse({ message: 'Validation Failed' }, 422)).client.createIssue(
         'dcc123456',
-        'browser-copilot',
+        'cogflo',
         { title: 't', body: 'b' },
       ),
     ).rejects.toMatchObject({ code: 'conflict' })

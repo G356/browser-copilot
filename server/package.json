@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Standalone server runner: executes Browser Copilot workflows headlessly with Playwright, reusing the extension's pure engine.",
+  "description": "Standalone server runner: executes Cogflo workflows headlessly with Playwright, reusing the extension's pure engine.",
   "scripts": {
     "dev": "tsx src/main.ts",
     "start": "tsx src/main.ts",

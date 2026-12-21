@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- * Browser Copilot — 本地 Agent MCP 适配器（mcp-server.mjs）
+ * Cogflo — 本地 Agent MCP 适配器（mcp-server.mjs）
  * ============================================================================
  *
  * 架构总览
  * --------
- * Browser Copilot 是一个 MV3 Chrome 扩展，它的 service worker 无法直接监听
+ * Cogflo 是一个 MV3 Chrome 扩展，它的 service worker 无法直接监听
  * TCP 端口，因此插件扮演 WebSocket 客户端，主动“向外拨号”连接本机适配器的
  * WebSocket 服务端（默认 ws://127.0.0.1:8765，仅回环地址，安全）。本文件就是
  * 这个“本地适配器”，它同时扮演两个角色：
@@ -18,7 +18,7 @@
  *      并把浏览器的操作能力当作 MCP 工具来调用。
  *
  * 数据流：
- *   Agent (MCP stdio) ──工具调用──▶ 本适配器 ──WS JSON──▶ Browser Copilot 插件
+ *   Agent (MCP stdio) ──工具调用──▶ 本适配器 ──WS JSON──▶ Cogflo 插件
  *        ▲                              │                        │
  *        └──────────── 返回结果 ─────────┴────────────────────────┘
  *
@@ -425,7 +425,7 @@ function toMcpTools(tools) {
 const STATIC_TOOLS = [
   { name: 'read_current_page', description: 'Read the title, URL, selection, and visible text of the active tab.', properties: { maxChars: { type: 'number' } } },
   { name: 'snapshot_page', description: 'Read the active page AND list its interactive elements (buttons, links, inputs) with refs. Call before clicking or filling.', properties: { maxChars: { type: 'number' }, maxElements: { type: 'number' } } },
-  { name: 'read_selected_element', description: 'Read the elements marked with the Browser Copilot element picker: `elements` and aligned `targets`, with capped text/HTML and each element\'s annotation. Ctrl/Cmd+click, plain clicks and drag-marquee mark several. For annotations plus the annotated screenshot image, call `read_selected_context`.', properties: {} },
+  { name: 'read_selected_element', description: 'Read the elements marked with the Cogflo element picker: `elements` and aligned `targets`, with capped text/HTML and each element\'s annotation. Ctrl/Cmd+click, plain clicks and drag-marquee mark several. For annotations plus the annotated screenshot image, call `read_selected_context`.', properties: {} },
   { name: 'read_selected_context', description: "Read the user's latest marked elements, annotations and annotated screenshot via MCP, returning text plus image content. Read-only; the tab does not need to be active.", properties: {} },
   { name: 'click', description: 'Click an element (button, link, tab, etc.) by its ref from a snapshot.', properties: { ref: { type: 'string' }, target: { type: 'object' }, label: { type: 'string' }, withScreenshot: { type: 'boolean' } } },
   { name: 'recognize_image', description: 'Recognize text/content of an image (CAPTCHA). Pass an `image` data URL/URL, a CSS `selector` to capture, or nothing to screenshot the page.', properties: { image: { type: 'string' }, selector: { type: 'string' }, prompt: { type: 'string' } } },
@@ -490,7 +490,7 @@ function sendWsRequest(payload) {
       resolve({
         ok: false,
         error:
-          'Browser Copilot 插件未连接：请先在插件设置里启用“本地 Agent 接入”，并保持浏览器运行。',
+          'Cogflo 插件未连接：请先在插件设置里启用“本地 Agent 接入”，并保持浏览器运行。',
       });
       return;
     }
@@ -514,7 +514,7 @@ function sendWsRequest(payload) {
     if (!wsSend(plugin, msg)) {
       clearTimeout(timer);
       pending.delete(id);
-      resolve({ ok: false, error: 'Browser Copilot 插件连接已断开' });
+      resolve({ ok: false, error: 'Cogflo 插件连接已断开' });
     } else {
       log(`→ 插件 [${id}] ${payload.type}${payload.tool ? ` ${payload.tool}` : ''}`);
     }
@@ -681,7 +681,7 @@ function sendToPlugin(payload) {
 // ---------------------------------------------------------------------------
 const server = http.createServer((req, res) => {
   res.writeHead(400, { 'Content-Type': 'text/plain' });
-  res.end('Browser Copilot MCP adapter: WebSocket only (ws://127.0.0.1:8765)');
+  res.end('Cogflo MCP adapter: WebSocket only (ws://127.0.0.1:8765)');
 });
 
 /** 首次识别出插件连接时：登记自身 Agent 并把当前连接列表上报给插件。 */
@@ -857,7 +857,7 @@ function jsonRpcError(id, code, message) {
 
 /** 未连接插件时的统一错误文案（中英对照，帮助排障）。 */
 const PLUGIN_OFFLINE_MSG =
-  'Browser Copilot 插件未连接。常见原因：① 插件设置里未启用“本地 Agent 接入”；' +
+  'Cogflo 插件未连接。常见原因：① 插件设置里未启用“本地 Agent 接入”；' +
   '② 本适配器进程未运行（它由编码 Agent 会话拉起，会话结束即退出，插件会显示“未连接”）。' +
   '适配器启动后插件会在约 30 秒内自动重连；如需插件保持常连，可单独运行' +
   ' `node mcp-server.mjs --standalone`（见 README）。';
@@ -985,7 +985,7 @@ async function handleMCPRequest(req) {
           content: [
             {
               type: 'text',
-              text: `Browser Copilot 返回了无效的 MCP 内容块：${err.message}`,
+              text: `Cogflo 返回了无效的 MCP 内容块：${err.message}`,
             },
           ],
           isError: true,
@@ -1060,7 +1060,7 @@ server.listen(PORT, HOST, () => {
       ? `已启用共享 token（BROWSER_COPILOT_TOKEN，${TOKEN.length} 字符）`
       : '未配置共享 token'
   );
-  log('等待 Browser Copilot 插件连接…（请在插件设置里启用“本地 Agent 接入”）');
+  log('等待 Cogflo 插件连接…（请在插件设置里启用“本地 Agent 接入”）');
 });
 
 server.on('error', (err) => {

@@ -525,7 +525,7 @@ export function buildHttpApi(opts: {
       try {
         const result = await sendWebhookText(
           config.feishu.webhookUrl,
-          'Browser Copilot runner 测试消息（来自 Web 控制台）',
+          'Cogflo runner 测试消息（来自 Web 控制台）',
           config.feishu.webhookSecret,
         )
         return { ok: result.ok, via: 'webhook', status: result.status, body: result.body }

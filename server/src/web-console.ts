@@ -15,7 +15,7 @@ import { serverRoot } from './config'
 import type { FastifyInstance } from 'fastify'
 
 const UNBUILT_CONSOLE_HTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<title>Browser Copilot Runner</title></head>
+<title>Cogflo Runner</title></head>
 <body style="font-family:system-ui;background:#111418;color:#d7dbe0;max-width:640px;margin:15vh auto;padding:0 24px;line-height:1.7">
 <h2>Web 控制台尚未构建</h2>
 <p>HTTP API 已正常运行，但静态控制台缺失。在服务器上执行：</p>

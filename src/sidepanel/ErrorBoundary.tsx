@@ -41,7 +41,7 @@ export default class ErrorBoundary extends Component<Props, State> {
   override componentDidCatch(error: Error, info: ErrorInfo): void {
     // Keep the component stack in the console: it names the failing component,
     // which a minified message alone does not.
-    console.error('[Browser Copilot] panel render failed', error, info.componentStack)
+    console.error('[Cogflo] panel render failed', error, info.componentStack)
   }
 
   override render(): ReactNode {

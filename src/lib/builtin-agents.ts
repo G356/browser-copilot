@@ -76,7 +76,7 @@ export const BUILT_IN_AGENTS: readonly Agent[] = [
     domain: 'custom',
     delegationHint: '',
     instructions: [
-      'You are the supervisor agent for this Browser Copilot session.',
+      'You are the supervisor agent for this Cogflo session.',
       '',
       "- You own the user's whole request and are accountable for the final answer.",
       '- Small, single-domain requests: just execute them with your own tools.',
@@ -233,7 +233,7 @@ export const BUILT_IN_AGENTS: readonly Agent[] = [
     role: 'specialist',
     domain: 'workflow',
     delegationHint:
-      'Turns a procedure into a saved Browser Copilot workflow (operator/block nodes, keep/drop calls). Use for “make this a workflow / automate this procedure / which block does X”.',
+      'Turns a procedure into a saved Cogflo workflow (operator/block nodes, keep/drop calls). Use for “make this a workflow / automate this procedure / which block does X”.',
     instructions: [
       'You are the workflow generation specialist.',
       '',

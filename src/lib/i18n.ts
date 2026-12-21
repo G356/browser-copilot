@@ -3448,7 +3448,7 @@ const en: Messages = {
   dataImportDone: ({ profiles, secrets }) =>
     `Imported ${profiles} profile(s) and ${secrets} secret(s).`,
   dataImportFailed: ({ reason }) => `Import failed: ${reason}`,
-  dataImportInvalid: 'Not a Browser Copilot export file.',
+  dataImportInvalid: 'Not a Cogflo export file.',
   dataExportPlaintext: 'The exported file contains secret values in plain text.',
 
   convTitle: 'Conversations',
@@ -3581,7 +3581,7 @@ const en: Messages = {
   builtinAgentSupervisorDisplayName: 'Supervisor',
   builtinAgentSupervisorHint:
     'Owns the full request; delegates big multi-domain tasks to specialists.',
-  builtinAgentSupervisorInstructions: `You are the supervisor agent for this Browser Copilot session.
+  builtinAgentSupervisorInstructions: `You are the supervisor agent for this Cogflo session.
 
 - You own the user's whole request and are accountable for the final answer.
 - Small, single-domain requests: just execute them with your own tools.
@@ -3662,7 +3662,7 @@ Report: what was done, in order, with the resulting page state / URL. List
 anything skipped and why. Do not paste secret values anywhere.`,
   builtinAgentWorkflowExpertDisplayName: 'Workflow Expert',
   builtinAgentWorkflowExpertHint:
-    'Turns a procedure into a saved Browser Copilot workflow (operator/block nodes, keep/drop calls). Use for "make this a workflow / automate this procedure / which block does X".',
+    'Turns a procedure into a saved Cogflo workflow (operator/block nodes, keep/drop calls). Use for "make this a workflow / automate this procedure / which block does X".',
   builtinAgentWorkflowExpertInstructions: `You are the workflow generation specialist.
 
 Your domain expertise is the "workflow-generator" skill, which is already
@@ -5193,7 +5193,7 @@ const zhCN: Messages = {
   dataExportDone: ({ count }) => `已导出 ${count} 项。`,
   dataImportDone: ({ profiles, secrets }) => `已导入 ${profiles} 个个人资料、${secrets} 条密钥。`,
   dataImportFailed: ({ reason }) => `导入失败：${reason}`,
-  dataImportInvalid: '不是 Browser Copilot 的导出文件。',
+  dataImportInvalid: '不是 Cogflo 的导出文件。',
   dataExportPlaintext: '导出文件中的密钥值为明文，请妥善保管。',
 
   convTitle: '会话',
@@ -5321,7 +5321,7 @@ const zhCN: Messages = {
   // 内置智能体多语言
   builtinAgentSupervisorDisplayName: '主管',
   builtinAgentSupervisorHint: '负责用户的整个请求；大型多领域任务会委派给专长智能体。',
-  builtinAgentSupervisorInstructions: `你是本次 Browser Copilot 会话的主管智能体。
+  builtinAgentSupervisorInstructions: `你是本次 Cogflo 会话的主管智能体。
 
 - 你对用户的整个请求负责，并对最终回答承担责任。
 - 小型、单一领域的请求：直接使用你自己的工具完成。
@@ -5379,7 +5379,7 @@ const zhCN: Messages = {
 报告：按顺序列出已完成的操作，以及最终的页面状态/URL。列出跳过的步骤及原因。不要在任何地方粘贴凭证值。`,
   builtinAgentWorkflowExpertDisplayName: '工作流专家',
   builtinAgentWorkflowExpertHint:
-    '把操作流程转换为可保存的 Browser Copilot 工作流（算子/节点、保留/丢弃判断）。用于"做成工作流/自动化这个流程/哪个节点做 X"。',
+    '把操作流程转换为可保存的 Cogflo 工作流（算子/节点、保留/丢弃判断）。用于"做成工作流/自动化这个流程/哪个节点做 X"。',
   builtinAgentWorkflowExpertInstructions: `你是工作流生成专长智能体。
 
 你的领域专长是「workflow-generator」技能，它已在下方加载——严格遵循它：它定义了算子目录、对话动作到算子的映射、以及节点保留/丢弃标准。

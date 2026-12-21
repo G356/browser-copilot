@@ -51,7 +51,7 @@ export function requestUserFiles(options: {
     return Promise.reject(
       new UploadFileError(
         'UPLOAD_USER_SELECTION_TIMEOUT',
-        'No Browser Copilot panel is available to choose a file.',
+        'No Cogflo panel is available to choose a file.',
       ),
     )
   }
@@ -110,7 +110,7 @@ export function requestUserFiles(options: {
         reject(
           new UploadFileError(
             'UPLOAD_USER_SELECTION_TIMEOUT',
-            'No Browser Copilot panel answered the file-picker request.',
+            'No Cogflo panel answered the file-picker request.',
           ),
         )
       },

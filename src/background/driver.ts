@@ -1,7 +1,7 @@
 /**
  * The browser driver: performs one op on the active tab, searching all frames.
  *
- * Unlike webtest-pilot, Browser Copilot always drives the tab the user is
+ * Unlike webtest-pilot, Cogflo always drives the tab the user is
  * looking at — there is no dedicated run window. A driver call therefore:
  *
  *  1. Resolves the active tab of the focused window.

@@ -1,8 +1,8 @@
 # 工作流文档
 
-Browser Copilot 工作流把反复进行的浏览器操作变成一张可运行、可调试、可复用的图：在画布上把算子连接起来，每个算子执行一步，变量负责在步骤之间传递数据。
+Cogflo 工作流把反复进行的浏览器操作变成一张可运行、可调试、可复用的图：在画布上把算子连接起来，每个算子执行一步，变量负责在步骤之间传递数据。
 
-本文档覆盖工作流调色板中出现的全部算子，以及 Browser Copilot 特有的行为：变量插值、数据表、循环、错误处理、下载、凭证，以及编辑器内置的 AI 能力。
+本文档覆盖工作流调色板中出现的全部算子，以及 Cogflo 特有的行为：变量插值、数据表、循环、错误处理、下载、凭证，以及编辑器内置的 AI 能力。
 
 第一次使用？先阅读[快速上手](getting-started.zh-CN.md)完成第一个工作流，之后在搭建过程中随时查阅[工作流概念](concepts.zh-CN.md)。
 
@@ -18,7 +18,7 @@ Browser Copilot 工作流把反复进行的浏览器操作变成一张可运行�
 | [数据](operators-data.zh-CN.md)            | 11     | 变量、正则、排序、凭证、电子表格   |
 | [条件控制](operators-conditions.zh-CN.md)  | 7      | 条件分支、元素判断、循环、循环断点 |
 
-这 63 个算子里，58 个与 Automa 目录互通，5 个是 Browser Copilot 自有算子：`ai-agent`、`ocr`、`set-variable`、`get-secret`、`parse-excel`。
+这 63 个算子里，58 个与 Automa 目录互通，5 个是 Cogflo 自有算子：`ai-agent`、`ocr`、`set-variable`、`get-secret`、`parse-excel`。
 
 另外两页介绍平台而不是单个算子：[快速上手](getting-started.zh-CN.md)与[工作流概念](concepts.zh-CN.md)。
 
@@ -63,12 +63,12 @@ Browser Copilot 工作流把反复进行的浏览器操作变成一张可运行�
 
 ## 上游归属
 
-Browser Copilot 的工作流 JSON 与 Automa 保持兼容，因此算子名、字段名以及相当一部分通用行为来自 Automa 项目。每个共享算子在 **参考资源** 一节给出对应的 Automa 文档链接。
+Cogflo 的工作流 JSON 与 Automa 保持兼容，因此算子名、字段名以及相当一部分通用行为来自 Automa 项目。每个共享算子在 **参考资源** 一节给出对应的 Automa 文档链接。
 
-这些页面的正文是依据本仓库行为为 Browser Copilot 撰写的，不是从 Automa 文档复制的。Browser Copilot 行为不同的地方，算子页会在 **Browser Copilot 说明** 中单独指出。
+这些页面的正文是依据本仓库行为为 Cogflo 撰写的，不是从 Automa 文档复制的。Cogflo 行为不同的地方，算子页会在 **Cogflo 说明** 中单独指出。
 
-有 4 个目录算子没有上游文档页面，页面会明确标注：`note`、`forward-page`、`save-local`、`read-page`。5 个 Browser Copilot 自有算子一律标注为本地算子，不声称存在上游页面。
+有 4 个目录算子没有上游文档页面，页面会明确标注：`note`、`forward-page`、`save-local`、`read-page`。5 个 Cogflo 自有算子一律标注为本地算子，不声称存在上游页面。
 
 ## 版本说明
 
-本文档对应 Browser Copilot 0.6.8。新算子和新字段随功能一起加入；用旧版本保存的工作流，属性面板只显示该版本理解的字段，运行时仍会兼容旧的存储结构。
+本文档对应 Cogflo 0.6.8。新算子和新字段随功能一起加入；用旧版本保存的工作流，属性面板只显示该版本理解的字段，运行时仍会兼容旧的存储结构。

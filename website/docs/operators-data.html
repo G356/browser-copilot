@@ -3,48 +3,42 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Data operators — Browser Copilot Docs</title>
+    <title>Data operators — Cogflo Docs</title>
     <meta
       name="description"
       content="Variables, regex, sorting, mapping, table rows, secrets, and spreadsheet parsing with 11 data operators."
     />
-    <link
-      rel="canonical"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-data.html"
-    />
+    <link rel="canonical" href="https://dcc123456.github.io/cogflo/docs/operators-data.html" />
     <link
       rel="alternate"
       hreflang="en"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-data.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-data.html"
     />
     <link
       rel="alternate"
       hreflang="zh-CN"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-data-zh.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-data-zh.html"
     />
     <link
       rel="alternate"
       hreflang="x-default"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-data.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-data.html"
     />
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="Data operators — Browser Copilot Docs" />
+    <meta property="og:title" content="Data operators — Cogflo Docs" />
     <meta
       property="og:description"
       content="Variables, regex, sorting, mapping, table rows, secrets, and spreadsheet parsing with 11 data operators."
     />
-    <meta
-      property="og:url"
-      content="https://dcc123456.github.io/browser-copilot/docs/operators-data.html"
-    />
-    <meta property="og:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta property="og:url" content="https://dcc123456.github.io/cogflo/docs/operators-data.html" />
+    <meta property="og:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Data operators — Browser Copilot Docs" />
+    <meta name="twitter:title" content="Data operators — Cogflo Docs" />
     <meta
       name="twitter:description"
       content="Variables, regex, sorting, mapping, table rows, secrets, and spreadsheet parsing with 11 data operators."
     />
-    <meta name="twitter:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta name="twitter:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon-16.png" />
     <script src="https://cdn.tailwindcss.com"></script>
@@ -226,9 +220,7 @@
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <a href="../index.html" class="flex shrink-0 items-center gap-3">
           <img src="../icons/icon-32.png" alt="" class="h-8 w-8 shrink-0" />
-          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg"
-            >Browser Copilot</span
-          >
+          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg">Cogflo</span>
         </a>
         <div class="flex items-center gap-3 sm:gap-5 md:gap-6">
           <a href="index.html" class="text-sm text-ink">Docs</a>
@@ -248,7 +240,7 @@
             >中文</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="hidden rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-ink sm:inline-flex"
@@ -447,7 +439,7 @@
               </li>
               <li>No output variable of its own. One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes">Cogflo notes</h3>
             <ul>
               <li>
                 The stored list may also be a JSON string; imported workflows use that form and it
@@ -533,7 +525,7 @@
               No output variable. One main output port; the run log reports how many columns and
               variables were removed.
             </p>
-            <h3 id="browser-copilot-notes-2">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-2">Cogflo notes</h3>
             <ul>
               <li>
                 <code>[All columns]</code> replaces <code>dataTable</code> with an empty array, so
@@ -628,7 +620,7 @@
                 No fallback variable such as <code>lastLog</code> is written. One main output port.
               </li>
             </ul>
-            <h3 id="browser-copilot-notes-3">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-3">Cogflo notes</h3>
             <ul>
               <li>
                 The transcript is the lines emitted so far in this run, joined with newlines. Steps
@@ -706,7 +698,7 @@
               </li>
               <li>One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-4">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-4">Cogflo notes</h3>
             <ul>
               <li>
                 Indices follow JavaScript <code>slice</code> semantics: a negative index counts from
@@ -766,7 +758,7 @@
               <li>The same variable, updated. The run log prints <code>name = value</code>.</li>
               <li>One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-5">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-5">Cogflo notes</h3>
             <ul>
               <li>
                 A variable that is absent starts at <code>0</code>, which makes this operator usable
@@ -861,7 +853,7 @@
                 output port.
               </li>
             </ul>
-            <h3 id="browser-copilot-notes-6">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-6">Cogflo notes</h3>
             <ul>
               <li>
                 Without the <code>g</code> flag only the first hit is collected. With no hit at all
@@ -975,7 +967,7 @@
               </li>
               <li>One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-7">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-7">Cogflo notes</h3>
             <ul>
               <li>
                 With <strong>Data source</strong> = <code>Table</code> the mapped rows are
@@ -1096,7 +1088,7 @@
               <li>The run log reports the leading property and the row count.</li>
               <li>One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-8">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-8">Cogflo notes</h3>
             <ul>
               <li>
                 With <strong>Sort by the item&#39;s property</strong> off, or with no property rows,
@@ -1120,9 +1112,7 @@
           </section>
           <section data-operator="set-variable">
             <h2 id="operator-set-variable">Set variable</h2>
-            <p>
-              Writes one or more workflow variables in a single step. Browser Copilot-only operator.
-            </p>
+            <p>Writes one or more workflow variables in a single step. Cogflo-only operator.</p>
             <h3 id="settings-9">Settings</h3>
             <div class="table-wrap table-settings">
               <table>
@@ -1168,7 +1158,7 @@
               <li>Every named variable, holding its row&#39;s interpolated text.</li>
               <li>No other output variable. One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-9">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-9">Cogflo notes</h3>
             <ul>
               <li>
                 Rows run in order, so <code>{{token}}</code> set on row one can be used as
@@ -1193,8 +1183,8 @@
           <section data-operator="get-secret">
             <h2 id="operator-get-secret">Get secret</h2>
             <p>
-              Copies stored credential fields into workflow variables at run time. Browser
-              Copilot-only operator.
+              Copies stored credential fields into workflow variables at run time. Cogflo-only
+              operator.
             </p>
             <h3 id="settings-10">Settings</h3>
             <div class="table-wrap table-settings">
@@ -1244,7 +1234,7 @@
               </li>
               <li>One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-10">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-10">Cogflo notes</h3>
             <ul>
               <li>
                 Values come from <strong>Settings → Secrets</strong>, which is the credential store
@@ -1275,7 +1265,7 @@
             <h2 id="operator-parse-excel">Parse Excel</h2>
             <p>
               Reads an <code>.xlsx</code> or <code>.csv</code> spreadsheet into row objects plus the
-              raw cell grid. Browser Copilot-only operator.
+              raw cell grid. Cogflo-only operator.
             </p>
             <h3 id="settings-11">Settings</h3>
             <div class="table-wrap table-settings">
@@ -1395,7 +1385,7 @@
               </li>
               <li>One main output port.</li>
             </ul>
-            <h3 id="browser-copilot-notes-11">Browser Copilot notes</h3>
+            <h3 id="cogflo-notes-11">Cogflo notes</h3>
             <ul>
               <li>
                 <code>user-select</code> opens a file picker during the run, so someone must be
@@ -1497,7 +1487,7 @@
         </details>
         <div class="mt-12 border-t border-border pt-6 text-sm text-muted">
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/docs/workflow/operators-data.md"
+            href="https://github.com/dcc123456/cogflo/blob/main/docs/workflow/operators-data.md"
             target="_blank"
             rel="noopener noreferrer"
             class="text-accent hover:underline"
@@ -1577,21 +1567,24 @@
       <div
         class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row"
       >
-        <div class="flex items-center gap-3">
-          <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
-          <span class="text-sm text-muted">Browser Copilot</span>
+        <div class="flex flex-col items-center gap-1 md:items-start">
+          <div class="flex items-center gap-3">
+            <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
+            <span class="text-sm text-muted">Cogflo</span>
+          </div>
+          <span class="text-xs text-faint">Formerly Browser Copilot</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-muted">
           <a href="index.html" class="transition-colors hover:text-ink">Docs</a>
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"
             >GitHub</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/LICENSE"
+            href="https://github.com/dcc123456/cogflo/blob/main/LICENSE"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"

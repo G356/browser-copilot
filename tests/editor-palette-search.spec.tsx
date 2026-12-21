@@ -70,12 +70,10 @@ describe('block palette search', () => {
     )
     expect(hrefs).toHaveLength(63)
     expect(
-      hrefs.every((href) =>
-        href?.startsWith('https://dcc123456.github.io/browser-copilot/docs/operators-'),
-      ),
+      hrefs.every((href) => href?.startsWith('https://dcc123456.github.io/cogflo/docs/operators-')),
     ).toBe(true)
     expect(hrefs).toContain(
-      'https://dcc123456.github.io/browser-copilot/docs/operators-general.html#operator-webhook',
+      'https://dcc123456.github.io/cogflo/docs/operators-general.html#operator-webhook',
     )
   })
 

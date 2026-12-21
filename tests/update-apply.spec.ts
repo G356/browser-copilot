@@ -165,7 +165,7 @@ class FakeDirectoryHandle {
 function manifest(version: string, noOcr = false): string {
   return JSON.stringify({
     manifest_version: 3,
-    name: 'Browser Copilot',
+    name: 'Cogflo',
     version,
     ...(noOcr ? { version_name: `${version} (no OCR)` } : {}),
   })
@@ -186,7 +186,7 @@ function releaseZip(
 async function assetFor(bytes: Uint8Array): Promise<UpdateAssetInfo> {
   return {
     name: 'browser-copilot-0.6.8-ocr.zip',
-    url: 'https://github.com/dcc123456/browser-copilot/releases/download/v0.6.8/browser-copilot-0.6.8-ocr.zip',
+    url: 'https://github.com/dcc123456/cogflo/releases/download/v0.6.8/browser-copilot-0.6.8-ocr.zip',
     size: bytes.length,
     digest: `sha256:${await sha256Hex(bytes)}`,
   }
@@ -239,7 +239,7 @@ async function baseOptions(
     asset,
     currentVersion: '0.6.7',
     targetVersion: '0.6.8',
-    expectedName: 'Browser Copilot',
+    expectedName: 'Cogflo',
     variant: 'ocr',
     ...overrides,
   }

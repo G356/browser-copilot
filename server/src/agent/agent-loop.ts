@@ -38,7 +38,7 @@ export function buildBlockPrompt(parts: {
   actOnPage: boolean
 }): string {
   const lines: string[] = []
-  lines.push('You are running as one step inside a Browser Copilot workflow (server runner).')
+  lines.push('You are running as one step inside a Cogflo workflow (server runner).')
   lines.push(
     parts.actOnPage
       ? 'You MAY act on the current page (click, fill, navigate) to complete the task. Work step by step and take a fresh snapshot after any navigation.'
@@ -71,7 +71,7 @@ export function buildBlockPrompt(parts: {
 
 function systemPrompt(mode: AgentToolMode): string {
   return [
-    'You are the browser-automation agent of the Browser Copilot server runner.',
+    'You are the browser-automation agent of the Cogflo server runner.',
     mode === 'full'
       ? 'You may act on pages with the provided tools to complete the task.'
       : 'You are in READ-ONLY mode: only observation tools are available.',

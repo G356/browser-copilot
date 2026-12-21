@@ -22,6 +22,16 @@ an external assistant such as WorkBuddy can read the user's exact on-page
 feedback without a vision-model round trip. `read_selected_element` keeps its
 old fields and behaviour.
 
+### Changed — Renamed to Cogflo
+
+The project is now **Cogflo** and its repository lives at
+[`dcc123456/cogflo`](https://github.com/dcc123456/cogflo). The old
+`dcc123456/browser-copilot` URL redirects here. The extension, runner, storage
+locations, MCP server name and release archive filenames keep their legacy
+`browser-copilot` identifiers, so existing installs keep their data and
+configuration. The repository's own GitHub-bound links (updater, feedback,
+docs and website) now point at the new name.
+
 ## [0.6.25] - 2026-12-15
 
 ### Added — Copy blocks across editor windows, and select with Space
@@ -2155,5 +2165,5 @@ A long run of real-browser rounds (see `specs/`) turned "the steps ran" into
 - Copy/download actions on assistant bubbles stay hidden while a chat answer is
   still streaming and appear only after the turn completes.
 
-[Unreleased]: https://github.com/dcc123456/browser-copilot/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/dcc123456/cogflo/compare/v0.6.2...HEAD
 [0.6.2]: https://github.com/dcc123456/browser-copilot/compare/v0.6.1...v0.6.2

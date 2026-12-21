@@ -13,13 +13,13 @@ import { variantFromManifest } from '../src/lib/update/variant'
 const DIGEST = `sha256:${'a'.repeat(64)}`
 const TAG = 'v0.6.8'
 const ASSET = `browser-copilot-0.6.8-ocr.zip`
-const ASSET_URL = `https://github.com/dcc123456/browser-copilot/releases/download/${TAG}/${ASSET}`
+const ASSET_URL = `https://github.com/dcc123456/cogflo/releases/download/${TAG}/${ASSET}`
 
 function payload(): Record<string, unknown> {
   return {
     tag_name: TAG,
     name: TAG,
-    html_url: `https://github.com/dcc123456/browser-copilot/releases/tag/${TAG}`,
+    html_url: `https://github.com/dcc123456/cogflo/releases/tag/${TAG}`,
     body: 'notes',
     published_at: '2026-10-20T00:00:00Z',
     assets: [{ name: ASSET, size: 100, digest: DIGEST, browser_download_url: ASSET_URL }],
@@ -34,7 +34,7 @@ function previousState(overrides: Partial<UpdateState> = {}): UpdateState {
       version: '0.6.8',
       tag: TAG,
       name: TAG,
-      htmlUrl: `https://github.com/dcc123456/browser-copilot/releases/tag/${TAG}`,
+      htmlUrl: `https://github.com/dcc123456/cogflo/releases/tag/${TAG}`,
       notes: 'notes',
       publishedAt: '2026-10-20T00:00:00Z',
     },
@@ -233,16 +233,12 @@ describe('performUpdateCheck', () => {
 describe('the quota-free latest-tag probe', () => {
   it('reads a stable tag from the redirect target only', () => {
     expect(
-      latestTagFromRedirectUrl('https://github.com/dcc123456/browser-copilot/releases/tag/v0.6.10'),
+      latestTagFromRedirectUrl('https://github.com/dcc123456/cogflo/releases/tag/v0.6.10'),
     ).toBe('v0.6.10')
-    expect(
-      latestTagFromRedirectUrl('https://github.com/dcc123456/browser-copilot/releases'),
-    ).toBeNull()
+    expect(latestTagFromRedirectUrl('https://github.com/dcc123456/cogflo/releases')).toBeNull()
     expect(latestTagFromRedirectUrl('https://github.com/other/repo/releases/tag/v9.9.9')).toBeNull()
     expect(
-      latestTagFromRedirectUrl(
-        'https://github.com/dcc123456/browser-copilot/releases/tag/v0.7.0-rc.1',
-      ),
+      latestTagFromRedirectUrl('https://github.com/dcc123456/cogflo/releases/tag/v0.7.0-rc.1'),
     ).toBeNull()
     expect(latestTagFromRedirectUrl('https://example.com/releases/tag/v0.6.10')).toBeNull()
     expect(latestTagFromRedirectUrl('not a url')).toBeNull()

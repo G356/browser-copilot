@@ -243,7 +243,7 @@ export default function App() {
       await sendCommand({ type: 'panel.minimize', windowId: win.id })
       window.close()
     } catch (error) {
-      console.error('[Browser Copilot] could not minimize the panel', error)
+      console.error('[Cogflo] could not minimize the panel', error)
     }
   }, [])
 

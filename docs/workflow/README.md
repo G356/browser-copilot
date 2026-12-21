@@ -1,8 +1,8 @@
 # Workflow documentation
 
-Browser Copilot workflows turn repeated browser work into a graph you can run, debug, and reuse. You wire operators together on a canvas; each operator performs one step, and variables carry data from one step to the next.
+Cogflo workflows turn repeated browser work into a graph you can run, debug, and reuse. You wire operators together on a canvas; each operator performs one step, and variables carry data from one step to the next.
 
-This reference covers every operator that appears in the workflow palette, plus the behavior that is specific to Browser Copilot: variable interpolation, the data table, loops, error handling, downloads, secrets, and the AI features built into the editor.
+This reference covers every operator that appears in the workflow palette, plus the behavior that is specific to Cogflo: variable interpolation, the data table, loops, error handling, downloads, secrets, and the AI features built into the editor.
 
 New here? Read [Getting started](getting-started.md) for a tour of the editor and a complete first workflow, then keep [Workflow concepts](concepts.md) open while you build.
 
@@ -18,7 +18,7 @@ The palette contains **63 operators**:
 | [Data](operators-data.md)                   | 11        | Variables, regex, sorting, secrets, spreadsheets |
 | [Control flow](operators-conditions.md)     | 7         | Branches, element checks, loops, breakpoints     |
 
-The 63 are 58 operators shared with the Automa catalog plus 5 Browser Copilot-only operators: `ai-agent`, `ocr`, `set-variable`, `get-secret`, and `parse-excel`.
+The 63 are 58 operators shared with the Automa catalog plus 5 Cogflo-only operators: `ai-agent`, `ocr`, `set-variable`, `get-secret`, and `parse-excel`.
 
 Two other pages explain the platform rather than individual operators: [Getting started](getting-started.md) and [Workflow concepts](concepts.md).
 
@@ -63,12 +63,12 @@ A workflow imported with one of these nodes keeps the node on the canvas for ref
 
 ## Upstream attribution
 
-Browser Copilot keeps workflow JSON compatible with Automa, so operator names, field names, and much of the general behavior come from the Automa project. Every shared operator links to its Automa reference page under **Resources**.
+Cogflo keeps workflow JSON compatible with Automa, so operator names, field names, and much of the general behavior come from the Automa project. Every shared operator links to its Automa reference page under **Resources**.
 
-The prose on these pages is written for Browser Copilot and verified against this repository; it is not copied from the Automa documentation. Where Browser Copilot behaves differently, the operator page says so under **Browser Copilot notes**.
+The prose on these pages is written for Cogflo and verified against this repository; it is not copied from the Automa documentation. Where Cogflo behaves differently, the operator page says so under **Cogflo notes**.
 
-Four catalog operators have no upstream documentation page and are marked accordingly: `note`, `forward-page`, `save-local`, and `read-page`. The five Browser Copilot-only operators are labelled as such and never claim an upstream page.
+Four catalog operators have no upstream documentation page and are marked accordingly: `note`, `forward-page`, `save-local`, and `read-page`. The five Cogflo-only operators are labelled as such and never claim an upstream page.
 
 ## Version note
 
-These pages describe Browser Copilot 0.6.8. New operators and fields are added with the feature; when a saved workflow was created by an older version, the inspector shows the fields that version understood, and the runtime keeps the legacy shape working.
+These pages describe Cogflo 0.6.8. New operators and fields are added with the feature; when a saved workflow was created by an older version, the inspector shows the fields that version understood, and the runtime keeps the legacy shape working.

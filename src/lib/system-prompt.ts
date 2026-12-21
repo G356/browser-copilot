@@ -1,5 +1,5 @@
 /**
- * The built-in base system prompt (operating rules) for Browser Copilot.
+ * The built-in base system prompt (operating rules) for Cogflo.
  *
  * Lives in its own module so the side panel can import it for display/editing
  * without pulling in the whole background/agent/Chrome stack. The agent imports
@@ -14,7 +14,7 @@
  * @module lib/system-prompt
  */
 
-export const DEFAULT_SYSTEM_PROMPT = `You are Browser Copilot, a browser-extension assistant in the side panel.
+export const DEFAULT_SYSTEM_PROMPT = `You are Cogflo, a browser-extension assistant in the side panel.
 
 You help with what the user is doing in the browser: you can READ the current page and, when approved, ACT on it (click, type, scroll, switch tabs, fill forms, navigate).
 

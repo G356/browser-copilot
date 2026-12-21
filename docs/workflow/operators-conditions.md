@@ -1,6 +1,6 @@
 # Control flow operators
 
-This page covers the operators that decide where a run goes or how often it repeats: **Conditions**, **Element exists**, the four loops, and the block that ends a loop early. Each section lists the operator's settings, its outputs, and the behavior that is specific to Browser Copilot. Branch ports and the loop-back edge are explained once in [Workflow concepts](concepts.md#ports-branches-and-loops), and failed steps follow [Errors, retries, and reliability](concepts.md#errors-retries-and-reliability); the common **Description**, **Disable block**, **Block timeout**, and **On error** settings apply to every node and are not repeated in the tables. Locators accept a CSS selector or an XPath expression, and data fields accept `{{variables}}`.
+This page covers the operators that decide where a run goes or how often it repeats: **Conditions**, **Element exists**, the four loops, and the block that ends a loop early. Each section lists the operator's settings, its outputs, and the behavior that is specific to Cogflo. Branch ports and the loop-back edge are explained once in [Workflow concepts](concepts.md#ports-branches-and-loops), and failed steps follow [Errors, retries, and reliability](concepts.md#errors-retries-and-reliability); the common **Description**, **Disable block**, **Block timeout**, and **On error** settings apply to every node and are not repeated in the tables. Locators accept a CSS selector or an XPath expression, and data fields accept `{{variables}}`.
 
 <!-- operator:repeat-task -->
 
@@ -19,7 +19,7 @@ Runs the attached branch a fixed number of times, then continues from the **end*
 - `loopIndex` — zero-based repetition number, written before each repetition and left at the last value afterwards.
 - `loop` (`output-1`) starts the body; `end` (`output-2`) is the continuation after the last repetition.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The body closes by routing its last step back to this node. Reaching the loop node again ends one repetition; see [ports, branches, and loops](concepts.md#ports-branches-and-loops).
 - With `0` the body never runs, but the **end** path still does.
@@ -48,7 +48,7 @@ Evaluates its named output paths from top to bottom and continues on the first p
 - One port per configured path, keyed `output-<pathId>` and labelled with the path name, plus an always-present **fallback** port (`output-none`).
 - No variable is published; the run log names the path that matched, or reports that none did.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Only the first match runs. Change the evaluation order with the path's move-up / move-down buttons instead of duplicating conditions.
 - An empty path is skipped rather than treated as always true, so a half-configured branch cannot swallow the run.
@@ -82,7 +82,7 @@ Takes the **exists** port when the locator matches at least one element and the 
 - `exists` (`output-1`) and `not exists` (`output-2`). Both are exclusive branches; an unwired port ends the run.
 - No variable is written — the match count only appears in the run log.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The engine performs one probe. **Try for**, **Timeout (milliseconds)**, **Wait for selector**, and **Throw an error if doesn't exist** travel with the block but are not consumed here, so a late element lands on **not exists** even with the throw option on. Add a **Delay** before this node, or wait on the step that actually needs the element.
 - Existence is "count greater than zero": hidden elements still count, and the locator does not need to be unique.
@@ -107,7 +107,7 @@ Repeats the attached branch while its condition holds, testing the condition bef
 - `loopIndex` — zero-based iteration number inside the body.
 - `loop` (`output-1`) runs the body; `end` (`output-2`) is the continuation once the condition is false.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A false first check means zero iterations and the run continues on **end**.
 - Variable operands are read again before every iteration, so changes made by the loop body affect the next condition check.
@@ -149,7 +149,7 @@ Iterates a data table, number range, variable, JSON array, or page element list,
 - `loopItem` — the current item: an object for table rows and JSON items, a number for a number range. Element loops set it to `null`.
 - One output port: the body. This loop has no `end` port; the after-loop continuation is described in the notes.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - **After-loop path**: with a single output, the run continues after the loop from the outgoing edge of the **Loop breakpoint** inside the body. A body without one leaves the run with nowhere to go when the loop finishes. Graphs imported with a legacy `end` port still use that edge as a fallback.
 - Source behavior:
@@ -194,7 +194,7 @@ Iterates every element that matches the locator and publishes a selector for the
 - `loopItem` is not published by element loops.
 - One output port: the body. The after-loop continuation leaves from the **Loop breakpoint** inside the body, exactly as for **Loop data**.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Use the published selector inside the body: `{{loopElementSelector}} .price`, or as the locator of a click/read step.
 - Matches are counted once when the loop starts; elements added later are not visited. Start a second loop for content that loads during the body.
@@ -220,7 +220,7 @@ Ends the current iteration, or the whole loop, from anywhere inside a loop body.
 - One output port. For **Loop data** and **Loop elements** it is the loop's after-loop path, because those loops have no `end` port of their own.
 - No variable is written.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - In **Loop data** and **Loop elements**, the run continues after the loop on this node's outgoing edge. A skip moves on to the next item and remembers that edge for when the loop ends; **Stop loop** jumps to it immediately.
 - In **While loop** and **Repeat task**, leaving the loop goes through the loop's **end** port, not through this node's edge. A skip still consumes one iteration against the while-loop cap.

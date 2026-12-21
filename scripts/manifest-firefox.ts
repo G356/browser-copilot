@@ -69,7 +69,7 @@ export function firefoxManifest() {
     })),
     web_accessible_resources: WEB_ACCESSIBLE_RESOURCES,
     action: {
-      default_title: 'Open Browser Copilot',
+      default_title: 'Open Cogflo',
       default_icon: ICONS,
     },
     // Chrome's side_panel has no Firefox equivalent; sidebar_action is the
@@ -77,7 +77,7 @@ export function firefoxManifest() {
     // sidebarAction.open(), see src/background/index.ts).
     sidebar_action: {
       default_panel: 'src/sidepanel/index.html',
-      default_title: 'Open Browser Copilot',
+      default_title: 'Open Cogflo',
       default_icon: ICONS,
     },
   }

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Browser Copilot.
+Thanks for helping improve Cogflo.
 
 ## Setup
 

@@ -1,5 +1,5 @@
 /*
-  Browser Copilot Runner — Web console theme.
+  Cogflo Runner — Web console theme.
   Mirrors the extension's design system (src/ui/design-system.css): same
   semantic `--bc-*` variables, dark as the default theme, light via
   `prefers-color-scheme`. Tailwind v4 bridges them into utility classes via

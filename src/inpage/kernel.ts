@@ -1,5 +1,5 @@
 /**
- * The in-page kernel: every DOM operation Browser Copilot can perform.
+ * The in-page kernel: every DOM operation Cogflo can perform.
  *
  * ## The one rule
  *

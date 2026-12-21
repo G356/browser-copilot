@@ -1,4 +1,4 @@
-# Browser Copilot runner — compose deployment.
+# Cogflo runner — compose deployment.
 #
 #   docker compose up -d --build          # local-chromium mode (default)
 #   docker compose --profile cdp up -d    # CDP mode against a browserless sidecar

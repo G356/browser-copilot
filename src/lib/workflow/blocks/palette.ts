@@ -12,7 +12,7 @@ import { CUSTOM_BLOCKS } from './custom'
 import type { BlockCategory, BlockCatalogEntry } from './types'
 
 /**
- * 调色板中展示、可插入画布的块：目录中所有非云端块，加上 Browser Copilot
+ * 调色板中展示、可插入画布的块：目录中所有非云端块，加上 Cogflo
  * 自有的扩展块（见 `custom.ts`）。云端块保持隐藏。
  */
 export const PALETTE_BLOCKS: BlockCatalogEntry[] = [

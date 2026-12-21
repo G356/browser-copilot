@@ -544,7 +544,7 @@ export const startPicker: PickerStart = async (args) => {
   card.style.bottom = '16px'
   card.innerHTML = `
     <div class="pick-card-head">
-      <span class="pick-title">Browser Copilot</span>
+      <span class="pick-title">Cogflo</span>
       <div class="pick-head-actions">
         <button class="pick-iconbtn" data-act="cancel" title="Cancel">${ICON.close}</button>
       </div>

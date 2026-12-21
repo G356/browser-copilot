@@ -1168,7 +1168,7 @@ async function captureElementImage(selector: string, ctx: WorkflowExecCtx): Prom
 }
 
 /**
- * Automa-style `ocr` block (Browser Copilot extension): run local OCR
+ * Automa-style `ocr` block (Cogflo extension): run local OCR
  * (Tesseract.js in the offscreen document — fully offline) and output the
  * recognized string.
  *

@@ -4,7 +4,7 @@ This page walks through the workflow editor and builds a complete workflow you c
 
 ## Open the workflow editor
 
-1. Open the Browser Copilot side panel and select the **Workflows** tab.
+1. Open the Cogflo side panel and select the **Workflows** tab.
 2. Select **New** to create a workflow, or **Edit** on an existing one to open the canvas.
 3. The editor opens with the graph on the left and the block inspector on the right. **Add blocks** toggles the palette; **Workflow** and **Logs** switch the right-hand panel between the selected block, the trigger and run settings, and the run history.
 

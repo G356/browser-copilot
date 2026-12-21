@@ -1,19 +1,21 @@
-# Browser Copilot
+# Cogflo
 
 > AI browser-automation extension for Chrome and Firefox. It combines natural-language browser actions, a visual workflow builder, scheduled tasks, reusable skills, and MCP browser tools for coding agents. It runs in the user's real browser, supports OpenAI-compatible and local models, and has no account system, telemetry, or project cloud server.
+>
+> Formerly **Browser Copilot** (repository: `dcc123456/browser-copilot`; the old GitHub URL redirects to `dcc123456/cogflo`).
 
-Browser Copilot is free for noncommercial use under the PolyForm Noncommercial License 1.0.0. It is source-available, not OSI-approved open source. Commercial use requires a separate license.
+Cogflo is free for noncommercial use under the PolyForm Noncommercial License 1.0.0. It is source-available, not OSI-approved open source. Commercial use requires a separate license.
 
 ## Core documentation
 
-- [English README](https://github.com/dcc123456/browser-copilot/blob/main/README.md): installation, features, example prompts, comparisons, models, workflows, schedules, MCP, privacy, and FAQ
-- [中文 README](https://github.com/dcc123456/browser-copilot/blob/main/README.zh-CN.md): 中文安装、功能、示例、对比、模型、工作流、MCP、隐私与常见问答
-- [Getting started](https://dcc123456.github.io/browser-copilot/docs/getting-started.html): workflow creation and execution
-- [快速上手](https://dcc123456.github.io/browser-copilot/docs/getting-started-zh.html): 工作流创建与运行
-- [Operator reference](https://dcc123456.github.io/browser-copilot/docs/index.html): visual workflow operators
-- [MCP integration](https://github.com/dcc123456/browser-copilot/blob/main/examples/local-agent/README.md): connect Claude Code, Codex, Trae, and other MCP clients to a real browser
-- [Server runner](https://github.com/dcc123456/browser-copilot/blob/main/docs/server.md): Playwright-based HTTP API, schedules, webhooks, Docker, and web console
-- [Releases](https://github.com/dcc123456/browser-copilot/releases): Chrome and Firefox installation packages
+- [English README](https://github.com/dcc123456/cogflo/blob/main/README.md): installation, features, example prompts, comparisons, models, workflows, schedules, MCP, privacy, and FAQ
+- [中文 README](https://github.com/dcc123456/cogflo/blob/main/README.zh-CN.md): 中文安装、功能、示例、对比、模型、工作流、MCP、隐私与常见问答
+- [Getting started](https://dcc123456.github.io/cogflo/docs/getting-started.html): workflow creation and execution
+- [快速上手](https://dcc123456.github.io/cogflo/docs/getting-started-zh.html): 工作流创建与运行
+- [Operator reference](https://dcc123456.github.io/cogflo/docs/index.html): visual workflow operators
+- [MCP integration](https://github.com/dcc123456/cogflo/blob/main/examples/local-agent/README.md): connect Claude Code, Codex, Trae, and other MCP clients to a real browser
+- [Server runner](https://github.com/dcc123456/cogflo/blob/main/docs/server.md): Playwright-based HTTP API, schedules, webhooks, Docker, and web console
+- [Releases](https://github.com/dcc123456/cogflo/releases): Chrome and Firefox installation packages
 
 ## Typical uses
 
@@ -25,6 +27,6 @@ Browser Copilot is free for noncommercial use under the PolyForm Noncommercial L
 
 ## Comparisons
 
-- Unlike Playwright, Browser Copilot is an installable user-facing extension rather than a code-first automation and testing framework; its optional Runner uses Playwright.
+- Unlike Playwright, Cogflo is an installable user-facing extension rather than a code-first automation and testing framework; its optional Runner uses Playwright.
 - Unlike Browser Use, it is an end-user browser product rather than a framework for building a custom Python agent.
-- Compared with Automa's block-first workflows, Browser Copilot adds a natural-language AI agent, AI workflow generation, skills, schedules, and MCP, and can import Automa JSON.
+- Compared with Automa's block-first workflows, Cogflo adds a natural-language AI agent, AI workflow generation, skills, schedules, and MCP, and can import Automa JSON.

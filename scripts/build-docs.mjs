@@ -43,6 +43,7 @@ const UI = {
     start: 'Start',
     operators: 'Operators',
     license: 'PolyForm Noncommercial 1.0.0',
+    formerly: 'Formerly Browser Copilot',
   },
   zh: {
     docs: '文档',
@@ -59,6 +60,7 @@ const UI = {
     start: '开始',
     operators: '算子',
     license: 'PolyForm 非商业许可 1.0.0',
+    formerly: '曾用名：Browser Copilot',
   },
 }
 
@@ -359,7 +361,7 @@ function pagerHtml(page, lang) {
 }
 
 function pageHead(page, lang) {
-  const title = `${page.title[lang]} — Browser Copilot Docs`
+  const title = `${page.title[lang]} — Cogflo Docs`
   const description = escapeHtml(page.description[lang])
   const canonical = `${MANIFEST.siteUrl}/docs/${outputName(page, lang)}`
   const enHref = `${MANIFEST.siteUrl}/docs/${page.slug}.html`
@@ -582,14 +584,14 @@ function renderShell(page, lang, content) {
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <a href="${landing}" class="flex shrink-0 items-center gap-3">
           <img src="../icons/icon-32.png" alt="" class="h-8 w-8 shrink-0" />
-          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg">Browser Copilot</span>
+          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg">Cogflo</span>
         </a>
         <div class="flex items-center gap-3 sm:gap-5 md:gap-6">
           <a href="${outputName(PAGES[0], lang)}" class="text-sm text-ink">${escapeHtml(ui.docs)}</a>
           <a href="${landing}#features" class="hidden text-sm text-muted transition-colors hover:text-ink md:inline">${escapeHtml(ui.features)}</a>
           <a href="${landing}#how-it-works" class="hidden text-sm text-muted transition-colors hover:text-ink md:inline">${escapeHtml(ui.howItWorks)}</a>
           <a href="${outputName(page, other)}" class="text-sm text-muted transition-colors hover:text-ink">${escapeHtml(ui.switchTo)}</a>
-          <a href="https://github.com/dcc123456/browser-copilot" target="_blank" rel="noopener noreferrer" class="hidden rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-ink sm:inline-flex">${escapeHtml(ui.github)}</a>
+          <a href="https://github.com/dcc123456/cogflo" target="_blank" rel="noopener noreferrer" class="hidden rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-ink sm:inline-flex">${escapeHtml(ui.github)}</a>
         </div>
       </div>
     </nav>
@@ -618,14 +620,17 @@ function renderShell(page, lang, content) {
     </div>
     <footer class="border-t border-border py-10">
       <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row">
-        <div class="flex items-center gap-3">
-          <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
-          <span class="text-sm text-muted">Browser Copilot</span>
+        <div class="flex flex-col items-center gap-1 md:items-start">
+          <div class="flex items-center gap-3">
+            <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
+            <span class="text-sm text-muted">Cogflo</span>
+          </div>
+          <span class="text-xs text-faint">${escapeHtml(ui.formerly)}</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-muted">
           <a href="${outputName(PAGES[0], lang)}" class="transition-colors hover:text-ink">${escapeHtml(ui.docs)}</a>
-          <a href="https://github.com/dcc123456/browser-copilot" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">${escapeHtml(ui.github)}</a>
-          <a href="https://github.com/dcc123456/browser-copilot/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">License</a>
+          <a href="https://github.com/dcc123456/cogflo" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">${escapeHtml(ui.github)}</a>
+          <a href="https://github.com/dcc123456/cogflo/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-ink">License</a>
           <span class="text-faint">${escapeHtml(ui.license)}</span>
         </div>
       </div>

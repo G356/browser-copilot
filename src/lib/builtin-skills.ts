@@ -36,7 +36,7 @@ export const BUILT_IN_SKILLS: readonly Skill[] = [
       'Creates a saved skill for this project: interviews the user with concrete examples, authors a concise skill (trigger-quality description, imperative Markdown body), saves it with the create_skill tool, and iterates after real use. Use when the user asks to create, make, add, or remember a reusable skill/procedure, or to turn a repeated workflow into a skill.',
     instructions: `# Skill Generator
 
-Turn the user's request into a saved skill for this Browser Copilot project, then save it right away with the \`create_skill\` tool.
+Turn the user's request into a saved skill for this Cogflo project, then save it right away with the \`create_skill\` tool.
 
 ## What a skill is here
 

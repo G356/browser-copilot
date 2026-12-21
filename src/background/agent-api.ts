@@ -69,7 +69,7 @@ function unboundAgentError(identity: BridgeIdentity): string {
   const who = identity.agentName || identity.agentId || 'unknown'
   return (
     `连接「${who}」还没有分配浏览器窗口：请在要让它操作的窗口打开插件面板，在“本地 Agent 接入”里把该连接分配给本窗口后重试。 ` +
-    `The connection "${who}" is not assigned to a browser window yet. Open Browser Copilot in the window it should use, assign this connection to that window under Local agent access, then retry.`
+    `The connection "${who}" is not assigned to a browser window yet. Open Cogflo in the window it should use, assign this connection to that window under Local agent access, then retry.`
   )
 }
 
@@ -214,7 +214,7 @@ const SELECTED_CONTEXT_TOOL = {
   function: {
     name: 'read_selected_context',
     description:
-      "Read the user's latest marked elements, their annotations and their annotated screenshot from Browser Copilot's element picker. Returns a text block (labels, selectors, notes, staleness) plus an image block of the annotated screenshot when one was saved. Call this when the user refers to what they marked, annotated or screenshotted. Read-only; the latest batch in this connection's browser window is returned.",
+      "Read the user's latest marked elements, their annotations and their annotated screenshot from Cogflo's element picker. Returns a text block (labels, selectors, notes, staleness) plus an image block of the annotated screenshot when one was saved. Call this when the user refers to what they marked, annotated or screenshotted. Read-only; the latest batch in this connection's browser window is returned.",
     parameters: { type: 'object', properties: {} },
   },
 } as const

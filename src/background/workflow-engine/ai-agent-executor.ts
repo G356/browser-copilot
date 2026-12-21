@@ -166,7 +166,7 @@ export function buildAgentPrompt(parts: {
   actOnPage: boolean
 }): string {
   const lines: string[] = []
-  lines.push('You are running as one step inside a Browser Copilot workflow.')
+  lines.push('You are running as one step inside a Cogflo workflow.')
   lines.push(
     parts.actOnPage
       ? 'You MAY act on the current page (click, fill, navigate) to complete the task. Work step by step and take a fresh snapshot after any navigation.'

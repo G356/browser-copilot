@@ -1,5 +1,5 @@
 /**
- * Cloud-only Automa blocks that Browser Copilot does not implement.
+ * Cloud-only Automa blocks that Cogflo does not implement.
  *
  * These blocks depend on Automa's cloud services (OAuth, hosted packages,
  * AI-workflow backend) and are intentionally **hidden from the block

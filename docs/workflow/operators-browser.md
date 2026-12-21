@@ -21,7 +21,7 @@ Records the browser's active tab as the tab the workflow is working with. [Autom
 - `{{lastActiveTab}}` receives `{ id, url, title, active }` for the active tab.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The operator reads the active tab but does not change the run's tab pin. Use **Switch tab** when later steps must move to a specific tab.
 - There is no output-variable field for this operator; the result is always stored under `lastActiveTab`.
@@ -50,7 +50,7 @@ Opens a URL in a new tab and makes it the tab the workflow drives. [Automa refer
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The tab is always created active, so **Set as active tab** currently has no effect. **Add tab to a group**, the custom User-Agent, and **Tab zoom** are stored but not applied.
 - **Update previously opened tab** reuses only the tab created by this block's previous run and switches its URL when one is provided. If that tab was closed, a new tab is created.
@@ -78,7 +78,7 @@ Brings an open tab selected by pattern, title, position, or index to the foregro
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Tab indexes are zero-based and follow ascending tab id within the run's window, not visual order.
 - Match patterns are glob patterns. Tab titles are matched by case-sensitive substring. **Next tab** and **Previous tab** are relative to the tab the run is driving and wrap around.
@@ -108,7 +108,7 @@ Opens a new browser window and points the workflow at it. [Automa reference](htt
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Only the URL is forwarded to the browser. **Type**, **Window state**, the incognito flag, and the position and size fields are stored but not applied by this build.
 - The run's window and tab are retargeted to the new window, so later steps act inside it.
@@ -118,7 +118,7 @@ No output. One main output port; errors follow the block's **On error** policy.
 
 ## Proxy
 
-Routes browser traffic through a proxy in Automa, but is unavailable in Browser Copilot's Manifest V3 build. [Automa reference](https://www.goautoma.com/extension/docs/blocks/proxy.html)
+Routes browser traffic through a proxy in Automa, but is unavailable in Cogflo's Manifest V3 build. [Automa reference](https://www.goautoma.com/extension/docs/blocks/proxy.html)
 
 ### Settings
 
@@ -134,7 +134,7 @@ Routes browser traffic through a proxy in Automa, but is unavailable in Browser 
 
 No output. The step fails before producing a value.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - **Not supported under Manifest V3.** The `chrome.proxy` API is unavailable and the extension declares no `proxy` permission, so the executor throws instead of pretending to route traffic.
 - The step failing is intentional: a workflow that exists to hide its network origin must not report success while connecting directly.
@@ -157,7 +157,7 @@ Navigates the workflow's tab back one entry in browser history. [Automa referenc
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The navigation is issued on the tab the workflow is driving, not necessarily the tab that is visible.
 - The step returns after issuing the navigation; a following read should poll for its selector, and a following action should use **Wait for selector**.
@@ -179,9 +179,9 @@ Navigates the workflow's tab forward one entry in browser history. No upstream A
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
-- This operator exists in Browser Copilot for symmetry with **Go back**; the upstream documentation has no page for it.
+- This operator exists in Cogflo for symmetry with **Go back**; the upstream documentation has no page for it.
 - It calls the browser's forward navigation on the run's tab and does not wait for the page to finish loading.
 - The tab must have a forward history entry, which usually means **Go back** ran earlier in the same tab.
 
@@ -204,7 +204,7 @@ Closes the tab the workflow is driving and follows the tab the browser focuses i
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - This build ignores **Close**, the match pattern, and **Close all windows**: it always closes the tab the run is driving — not the tab you have focused in the browser — so switching tabs mid-run cannot redirect it at your own page.
 - With no http(s) tab to close, the step fails and says so instead of reporting success.
@@ -239,7 +239,7 @@ Captures the visible page, the full page, or one element and stores the image. [
 - With **Insert screenshot to table**, the data URL is appended to the chosen column.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Full-page and element captures are always PNG. Choosing JPEG for those modes saves a `.png` file and logs a warning; JPEG quality applies only to visible-page captures.
 - Saving to disk uses the configured download folder first, then the side-panel save picker, then the unattended folder `browser-copilot-downloads/` inside extension storage.
@@ -270,9 +270,9 @@ Reads the active tab's visible text, selected text, or HTML into a variable and 
 - With **Insert to table**, one value is written per run, or one per loop iteration.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
-- This operator is specific to Browser Copilot; Automa has no equivalent page.
+- This operator is specific to Cogflo; Automa has no equivalent page.
 - `selection` ignores the element scope and reads the user's current selection. An empty selection logs an error but does not fail the step.
 - `html` returns `outerHTML` for the scoped element or the whole document, capped by **Max characters**.
 - Empty text or element-scoped HTML reads fail the step, the same way **Get text** does.
@@ -297,7 +297,7 @@ Would pause until a tab, network, or download event fires, but the operator is a
 
 No output. The executor returns immediately after logging a notice.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - **Placeholder.** The executor neither subscribes to browser events nor waits; the step completes as soon as it starts.
 - **Timeout**, **Set as active tab**, and the filters are stored but have no effect.
@@ -320,7 +320,7 @@ Installs handlers that accept or dismiss the page's JavaScript dialogs. [Automa 
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The operator patches the page's dialog handlers for later dialogs: `confirm()` returns the accept value, `prompt()` returns the configured text when one is set, and `beforeunload` prompts are suppressed.
 - It does not dismiss an `alert()` that is already open, because page scripts cannot run while a native dialog blocks the page.
@@ -350,7 +350,7 @@ Waits for a browser download and stores its details. [Automa reference](https://
 - The value is `{ id, filename, url }` for the match, or `null` when none appears within the timeout.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Matching is a filename substring test. With no file name, the most recent download returned by the browser is used.
 - **File download ID** and **On conflict** are stored but not used; the operator only records metadata and never renames, moves, or deletes a file.
@@ -377,9 +377,9 @@ Writes interpolated text to a local file. No upstream Automa page.
 - The variable is left unchanged when the save is canceled or fails.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
-- This operator is specific to Browser Copilot; Automa has no equivalent page.
+- This operator is specific to Cogflo; Automa has no equivalent page.
 - **Save mode** is stored but not applied by this build. The writer uses the configured download folder first, then the side-panel save picker, then the unattended folder `browser-copilot-downloads/` inside extension storage.
 - Empty content fails the step. A value whose references resolved to an empty string also fails, so the operator never writes a zero-byte file by accident.
 - Use **Export data** for tables and **Save assets** for media; this operator writes text only.
@@ -400,7 +400,7 @@ Reloads the workflow's tab, or navigates it to a URL when one is set. [Automa re
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - An empty URL reloads the tab the run is driving, not whichever tab happens to be visible.
 - A non-empty URL navigates that same tab and waits for the new document; it does not open a second tab. Use **New tab** for that.
@@ -428,7 +428,7 @@ Reads the URL of the active tab or of every tab in the window. [Automa reference
 - `active-tab` returns one URL string. `all` returns the URLs joined with newlines.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The optional match-pattern and title filters are stored but ignored by this build; `all` always returns every tab in the run's window.
 - Only the URL is returned, not the title or tab id. Use **Active tab** when you need the tab object.
@@ -466,7 +466,7 @@ Gets, sets, or removes browser cookies. [Automa reference](https://www.goautoma.
 - `set` and `remove`: no output.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Only the URL, name, value, and expiration date are forwarded to the browser API. **Path**, **Domain**, **sameSite**, **httpOnly**, **secure**, **session**, and the JSON editor are stored but not applied by this build.
 - `set` and `remove` require a URL; `remove` also requires the name.
@@ -476,7 +476,7 @@ Gets, sets, or removes browser cookies. [Automa reference](https://www.goautoma.
 
 ## OCR text recognition
 
-Runs local Tesseract.js OCR on an image variable, a page element, or the previous page snapshot. No upstream Automa page. This operator exists only in Browser Copilot.
+Runs local Tesseract.js OCR on an image variable, a page element, or the previous page snapshot. No upstream Automa page. This operator exists only in Cogflo.
 
 ### Settings
 
@@ -495,7 +495,7 @@ Runs local Tesseract.js OCR on an image variable, a page element, or the previou
 - An empty recognition result fails the step with diagnostics about the capture, language, and preprocessing.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - **Full OCR build only.** The no-OCR variant compiles without Tesseract.js (`OCR_SUPPORTED` is false); the editor disables the operator and the executor refuses to run it.
 - OCR runs locally with Tesseract.js and local language data; images are not uploaded anywhere.

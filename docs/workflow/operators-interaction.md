@@ -1,6 +1,6 @@
 # Interaction operators
 
-This page covers the operators that act on the page itself: clicking, reading, typing, scrolling, and dispatching events. Each section lists the operator's settings, its outputs, and the behavior that is specific to Browser Copilot.
+This page covers the operators that act on the page itself: clicking, reading, typing, scrolling, and dispatching events. Each section lists the operator's settings, its outputs, and the behavior that is specific to Cogflo.
 
 Locators accept a CSS selector, an XPath expression, or visible text, and every data field accepts `{{variables}}`. Steps run on the tab the workflow is driving, not necessarily the tab that is visible. A reference that cannot be resolved is left in place and named in the run log. The common **Description**, **Disable block**, **Timeout**, and **On error** settings are not repeated in every table; they apply to the whole node.
 
@@ -25,7 +25,7 @@ Clicks the first element matched by the locator. [Automa reference](https://www.
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The click is refused when the target is disabled or covered by another element; the run log names the blocker instead of clicking through it.
 - The step returns after the click is dispatched. If the click navigates, follow it with a read or a wait before depending on the new page.
@@ -68,7 +68,7 @@ Reads rendered text from one or more elements and publishes it to a variable and
 - With **Insert to table**, one value is written per run, or one per loop iteration. Writing the same column again replaces the cell.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A read that matches nothing, or returns only blank text, fails the step instead of publishing an empty value. Use **Element exists** when a read is optional.
 - **Regex** and **Expression flags** are persisted for imported workflows but are not applied by this build. **RegEx variable** or **JavaScript code** can filter the value instead.
@@ -103,7 +103,7 @@ Scrolls the page or an element to an offset, or brings an element into view. [Au
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - With the default `html` selector the operator scrolls the document; with `window` it also scrolls the page. Use a concrete element selector only when a scroll container should move.
 - Without the increment checkboxes, the numbers are targets passed to `scrollTo`, so a value smaller than the current offset scrolls back up.
@@ -130,7 +130,7 @@ Follows a link element and can open its destination in a new tab. [Automa refere
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The destination is read from the anchor before it is followed. A `_self` link with **Open in new tab** on is opened through a new tab instead of replacing the current page.
 - The step waits for the destination tab to finish loading before it returns, with a roughly 15 second cap.
@@ -169,7 +169,7 @@ Reads an attribute into a variable, or writes a value to an attribute. [Automa r
 - For `set`: no output.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A read fails when the element does not match or the attribute is absent, instead of publishing an empty string.
 - The **Insert to table** and **Add extra row** controls are present for `get` but are not written by this build; only the variable is set.
@@ -208,7 +208,7 @@ Fills a text field, selects an option, toggles a checkbox or radio, or reads a c
 - Otherwise: no output.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - A text fill whose value becomes empty because a reference resolved to nothing is refused, so the operator does not wipe a field by accident.
 - **Typing delay** is stored but not applied; the text is inserted in one action.
@@ -240,7 +240,7 @@ Runs a JavaScript function body in the page and stores its return value. [Automa
 - Console output captured by the page harness is written to the run log.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The page harness provides `automaNextBlock()`, `automaSetVariable()`, `automaRefData()`, and `automaResetTimeout()`.
 - The script runs as a function body with `return`, not as a free-standing program. `automaNextBlock()` ends the script early and overrides the return value.
@@ -272,7 +272,7 @@ Dispatches a DOM event on the selected element. [Automa reference](https://www.g
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The dispatch is a `CustomEvent` carrying the event name and a `detail` value. Events whose names contain `mouse` or `click` are dispatched without bubbling; other events bubble by default.
 - The **Options** fold-out (modifier keys, mouse button, coordinates, wheel deltas, keyboard fields, and input data) is stored but not forwarded by this build. **Bubbles** and **Cancelable** therefore follow the dispatch rules above, not the checkboxes.
@@ -295,7 +295,7 @@ Names the main window or an iframe as the context for later steps. [Automa refer
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - This operator is a placeholder for context only. The executor records the selected frame in the run log but does not change the driver's frame context, and later steps still resolve elements through the page kernel.
 - Do not rely on this operator to enter an iframe at run time; it neither focuses the frame nor restricts later locators to it.
@@ -330,9 +330,9 @@ Attaches files to an upload control from a picker, a workflow variable, the newe
 - There is no custom output-variable field for this operator.
 - One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
-- `user-select` shows Browser Copilot's own file card during the run; `workflow-file` reads a file already produced by an earlier step; `latest-download` scans the configured download folders and their subfolders for the newest match; `file-path` names one file relative to those folders.
+- `user-select` shows Cogflo's own file card during the run; `workflow-file` reads a file already produced by an earlier step; `latest-download` scans the configured download folders and their subfolders for the newest match; `file-path` names one file relative to those folders.
 - **Verify files reached the upload control** is on by default. The step fails when the control reports fewer files than expected or a different MIME type.
 - The target must be a file input, or a control the page kernel can associate with one; otherwise the step fails instead of silently doing nothing.
 - The result object is always published under `lastUploadResult`; later steps reference it directly.
@@ -358,7 +358,7 @@ Moves the pointer over the first element matched by the locator. [Automa referen
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The operator dispatches `pointerover`, `mouseover`, and `mousemove` inside the page. JavaScript hover handlers run, but browser-native tooltips and CSS `:hover` styling are not guaranteed to appear.
 - A menu that opens only on native pointer movement may need a click or a **JavaScript code** step instead.
@@ -387,7 +387,7 @@ Would download a media element or a direct URL, but the operator is not implemen
 
 No output. The executor returns without writing a variable, a data column, or a file.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - **Not implemented.** The executor emits an informational notice and continues; nothing is downloaded, and the filename, conflict policy, and download-ID options have no effect.
 - Use **Save to local** to write text or bytes to a file, **Export data** to write a table, or a download flow plus **Handle download** when the page itself produces the file.
@@ -413,7 +413,7 @@ Sends a key or a key combination to the focused control or to a chosen element. 
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - Without a target, the key goes to whatever the page has focused. With a target, the operator focuses that element first.
 - The page kernel dispatches `keydown`, `keypress`, and `keyup`. Pressing `Enter` on a control inside a form also submits the form.
@@ -445,7 +445,7 @@ Injects HTML, CSS, and optional JavaScript into the page. [Automa reference](htt
 
 No output. One main output port; errors follow the block's **On error** policy.
 
-### Browser Copilot notes
+### Cogflo notes
 
 - The executor forwards the HTML, CSS, and JavaScript, but not the target selector or **Insert element**. Created markup is appended to `document.body`; CSS is added as a style element.
 - **Run before page loaded** and **Preload scripts** are stored but not applied by this build.

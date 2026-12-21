@@ -3,48 +3,48 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>条件控制算子 — Browser Copilot Docs</title>
+    <title>条件控制算子 — Cogflo Docs</title>
     <meta
       name="description"
       content="条件分支、元素判断、While 循环、数据循环、元素循环、重复任务与循环断点。"
     />
     <link
       rel="canonical"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-conditions-zh.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-conditions-zh.html"
     />
     <link
       rel="alternate"
       hreflang="en"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-conditions.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-conditions.html"
     />
     <link
       rel="alternate"
       hreflang="zh-CN"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-conditions-zh.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-conditions-zh.html"
     />
     <link
       rel="alternate"
       hreflang="x-default"
-      href="https://dcc123456.github.io/browser-copilot/docs/operators-conditions.html"
+      href="https://dcc123456.github.io/cogflo/docs/operators-conditions.html"
     />
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="条件控制算子 — Browser Copilot Docs" />
+    <meta property="og:title" content="条件控制算子 — Cogflo Docs" />
     <meta
       property="og:description"
       content="条件分支、元素判断、While 循环、数据循环、元素循环、重复任务与循环断点。"
     />
     <meta
       property="og:url"
-      content="https://dcc123456.github.io/browser-copilot/docs/operators-conditions-zh.html"
+      content="https://dcc123456.github.io/cogflo/docs/operators-conditions-zh.html"
     />
-    <meta property="og:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta property="og:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="条件控制算子 — Browser Copilot Docs" />
+    <meta name="twitter:title" content="条件控制算子 — Cogflo Docs" />
     <meta
       name="twitter:description"
       content="条件分支、元素判断、While 循环、数据循环、元素循环、重复任务与循环断点。"
     />
-    <meta name="twitter:image" content="https://dcc123456.github.io/browser-copilot/og-image.svg" />
+    <meta name="twitter:image" content="https://dcc123456.github.io/cogflo/og-image.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="../icons/icon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="../icons/icon-16.png" />
     <script src="https://cdn.tailwindcss.com"></script>
@@ -226,9 +226,7 @@
       <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <a href="../index-zh.html" class="flex shrink-0 items-center gap-3">
           <img src="../icons/icon-32.png" alt="" class="h-8 w-8 shrink-0" />
-          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg"
-            >Browser Copilot</span
-          >
+          <span class="whitespace-nowrap text-base font-semibold text-ink sm:text-lg">Cogflo</span>
         </a>
         <div class="flex items-center gap-3 sm:gap-5 md:gap-6">
           <a href="index-zh.html" class="text-sm text-ink">文档</a>
@@ -248,7 +246,7 @@
             >EN</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="hidden rounded-lg border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent hover:text-ink sm:inline-flex"
@@ -372,7 +370,7 @@
           <h1>条件控制算子</h1>
           <p>
             本页介绍决定运行走向和重复次数的算子：<strong>条件</strong>、<strong>元素是否存在</strong>、四种循环，以及提前结束循环的算子。每个算子都列出设置、输出以及
-            Browser Copilot 特有的行为。分支端口与回跳连接在<a
+            Cogflo 特有的行为。分支端口与回跳连接在<a
               href="concepts-zh.html#%E7%AB%AF%E5%8F%A3%E5%88%86%E6%94%AF%E4%B8%8E%E5%BE%AA%E7%8E%AF"
               >工作流概念</a
             >中统一说明，步骤失败后的处理见<a
@@ -424,7 +422,7 @@
                 >（<code>output-1</code>）进入循环体；<strong>end</strong>（<code>output-2</code>）在最后一轮结束后继续。
               </li>
             </ul>
-            <h3 id="browser-copilot-说明">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明">Cogflo 说明</h3>
             <ul>
               <li>
                 循环体通过把最后一步连回本节点来收尾；再次到达循环节点即表示一轮结束，详见<a
@@ -519,7 +517,7 @@
               </li>
               <li>不写入变量；运行日志会写明命中的路径，或提示全部不成立。</li>
             </ul>
-            <h3 id="browser-copilot-说明-2">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-2">Cogflo 说明</h3>
             <ul>
               <li>
                 只有第一条命中的路径会执行。调整判断顺序请用路径的上移 / 下移按钮，不要复制条件。
@@ -641,7 +639,7 @@
               </li>
               <li>不写入变量，匹配数量只出现在运行日志里。</li>
             </ul>
-            <h3 id="browser-copilot-说明-3">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-3">Cogflo 说明</h3>
             <ul>
               <li>
                 引擎只探测一次。<strong>Try for</strong
@@ -705,7 +703,7 @@
                 >（<code>output-1</code>）运行循环体；<strong>end</strong>（<code>output-2</code>）在条件不再成立后继续。
               </li>
             </ul>
-            <h3 id="browser-copilot-说明-4">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-4">Cogflo 说明</h3>
             <ul>
               <li>
                 第一次判断就不成立时循环体一次也不执行，运行直接从 <strong>end</strong> 继续。
@@ -881,7 +879,7 @@
                 只有一个输出端口：循环体。该循环没有 <code>end</code> 端口，循环结束后的走向见说明。
               </li>
             </ul>
-            <h3 id="browser-copilot-说明-5">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-5">Cogflo 说明</h3>
             <ul>
               <li>
                 <strong>循环之后的路径</strong
@@ -1042,7 +1040,7 @@
                 只有一个输出端口：循环体。循环结束后的走向从循环体内的<strong>循环断点</strong>出边离开，与<strong>循环数据</strong>一致。
               </li>
             </ul>
-            <h3 id="browser-copilot-说明-6">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-6">Cogflo 说明</h3>
             <ul>
               <li>
                 在循环体里这样使用：<code>{{loopElementSelector}} .price</code>，或作为点击 /
@@ -1114,7 +1112,7 @@
               </li>
               <li>不写入变量。</li>
             </ul>
-            <h3 id="browser-copilot-说明-7">Browser Copilot 说明</h3>
+            <h3 id="cogflo-说明-7">Cogflo 说明</h3>
             <ul>
               <li>
                 在<strong>循环数据</strong>和<strong>循环元素</strong>中，循环结束后运行沿本节点的出边继续。只跳过当前项时，运行进入下一项，并把这条出边留到循环结束时使用；<strong>结束循环</strong>会立即跳到那条出边。
@@ -1182,7 +1180,7 @@
         </details>
         <div class="mt-12 border-t border-border pt-6 text-sm text-muted">
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/docs/workflow/operators-conditions.zh-CN.md"
+            href="https://github.com/dcc123456/cogflo/blob/main/docs/workflow/operators-conditions.zh-CN.md"
             target="_blank"
             rel="noopener noreferrer"
             class="text-accent hover:underline"
@@ -1241,21 +1239,24 @@
       <div
         class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 md:flex-row"
       >
-        <div class="flex items-center gap-3">
-          <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
-          <span class="text-sm text-muted">Browser Copilot</span>
+        <div class="flex flex-col items-center gap-1 md:items-start">
+          <div class="flex items-center gap-3">
+            <img src="../icons/icon-16.png" alt="" class="h-5 w-5" />
+            <span class="text-sm text-muted">Cogflo</span>
+          </div>
+          <span class="text-xs text-faint">曾用名：Browser Copilot</span>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-6 text-sm text-muted">
           <a href="index-zh.html" class="transition-colors hover:text-ink">文档</a>
           <a
-            href="https://github.com/dcc123456/browser-copilot"
+            href="https://github.com/dcc123456/cogflo"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"
             >GitHub</a
           >
           <a
-            href="https://github.com/dcc123456/browser-copilot/blob/main/LICENSE"
+            href="https://github.com/dcc123456/cogflo/blob/main/LICENSE"
             target="_blank"
             rel="noopener noreferrer"
             class="transition-colors hover:text-ink"

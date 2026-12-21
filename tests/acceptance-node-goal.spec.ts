@@ -87,7 +87,7 @@ describe('a fill does not promise the hint text it consumes', () => {
     const contract = resolveNodeGoalContract('forms', {
       target: { role: 'textbox', accessibleName: '填写标题会有更多赞哦' },
       selector: 'div.title-input > input',
-      value: 'Browser Copilot：让 Chrome 拥有 AI 超能力',
+      value: 'Cogflo：让 Chrome 拥有 AI 超能力',
     })
     expect(contract?.successCriteria).toEqual([
       {
@@ -133,7 +133,7 @@ describe('a fill does not promise the hint text it consumes', () => {
     const contract = resolveNodeGoalContract('forms', {
       target: { role: 'textbox', accessibleName: '填写标题会有更多赞哦' },
       selector: 'input[placeholder*="标题"]',
-      value: '🚀 Browser Copilot：让浏览器操作变得简单的AI助手',
+      value: '🚀 Cogflo：让浏览器操作变得简单的AI助手',
     })
     expect(contract).toBeUndefined()
   })

@@ -1,5 +1,5 @@
 /**
- * Shared domain types for Browser Copilot.
+ * Shared domain types for Cogflo.
  *
  * @module lib/types
  */

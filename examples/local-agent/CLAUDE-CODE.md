@@ -1,4 +1,4 @@
-# Claude Code × Browser Copilot 使用手册
+# Claude Code × Cogflo 使用手册
 
 > 让 **Claude Code** 直接调用你的 Chrome 浏览器——读取当前页面、点击、填表、验证码识别、执行 JS，然后自动继续改代码。**无需 Python、无需手动启动任何服务**，插件启用后自动连接。
 
@@ -22,12 +22,12 @@
 
 ## 2. 环境要求
 
-| 依赖                 | 说明                                          |
-| -------------------- | --------------------------------------------- |
-| Node.js ≥ 18         | Claude Code 本身就需要，无需额外安装          |
-| Chrome 浏览器        | 装了 Browser Copilot 扩展，且保持运行         |
-| Claude Code CLI      | 已安装并登录                                  |
-| Browser Copilot 插件 | 已加载到 Chrome（开发模式加载或正式安装均可） |
+| 依赖            | 说明                                          |
+| --------------- | --------------------------------------------- |
+| Node.js ≥ 18    | Claude Code 本身就需要，无需额外安装          |
+| Chrome 浏览器   | 装了 Cogflo 扩展，且保持运行                  |
+| Claude Code CLI | 已安装并登录                                  |
+| Cogflo 插件     | 已加载到 Chrome（开发模式加载或正式安装均可） |
 
 ---
 
@@ -35,7 +35,7 @@
 
 ### 3.1 在插件里开启“本地 Agent 接入”
 
-1. 打开 Chrome → 点击 Browser Copilot 图标 → 打开侧边栏 → **设置**。
+1. 打开 Chrome → 点击 Cogflo 图标 → 打开侧边栏 → **设置**。
 2. 找到 **“本地 Agent 接入”** 卡片，打开开关 **“允许本地 Agent 接入”**。
 3. 适配器地址保持默认 `ws://127.0.0.1:8765`（无需修改）。
 4. （可选但**强烈建议**）设置一个**共享令牌**，例如 `my-browser-token`。设置了令牌后，只有携带相同令牌的请求才会被执行。
@@ -68,8 +68,8 @@ Claude Code 的 MCP 配置统一记录在 **`claude.json`**：用户级为 `~/.c
 
 - **发行版安装包用户（推荐）**：在插件「本地 Agent 接入」卡片点「导出适配器」，文件保存到下载目录的 `browser-copilot/` 下，卡片上的片段已自动填好该绝对路径，直接复制即可。
 - 源码用户直接使用仓库里的 `public/mcp-server.mjs`，例如：
-  - macOS/Linux：`"/Users/you/projects/browser-copilot/public/mcp-server.mjs"`
-  - Windows：`"D:\\works\\browser-copilot\\public\\mcp-server.mjs"`
+  - macOS/Linux：`"/Users/you/projects/cogflo/public/mcp-server.mjs"`
+  - Windows：`"D:\\works\\cogflo\\public\\mcp-server.mjs"`
 
 > 若你在插件设置里**没有**配置令牌，就把 `env` 里的 `BROWSER_COPILOT_TOKEN` 留空字符串 `""`；配置了令牌则必须与插件设置中的值**完全一致**。
 
@@ -104,7 +104,7 @@ Claude Code 启动时会通过 stdio 自动拉起 `mcp-server.mjs` 适配器（�
 
 3. 也可以在插件设置页看“本地 Agent 接入”状态是否为**已连接**。
 
-> **注意**：浏览器必须保持运行，且插件处于启用状态。若浏览器关闭或插件被禁用，工具调用会返回“Browser Copilot 插件未连接”的明确错误。
+> **注意**：浏览器必须保持运行，且插件处于启用状态。若浏览器关闭或插件被禁用，工具调用会返回“Cogflo 插件未连接”的明确错误。
 
 ---
 
@@ -117,7 +117,7 @@ Claude Code 启动时会通过 stdio 自动拉起 `mcp-server.mjs` 适配器（�
 打开 https://news.ycombinator.com 并总结前 5 条新闻的标题
 
 # 搜索并点击
-在百度搜索 "Browser Copilot"，打开第一条结果，读取页面内容
+在百度搜索 "Cogflo"，打开第一条结果，读取页面内容
 
 # 表单填写 + 提交
 打开 https://example.com/login，把用户名填为 demo、密码填为 123456，然后按回车提交
@@ -206,7 +206,7 @@ Claude Code (MCP 客户端)
 mcp-server.mjs（本地适配器 · 零依赖 Node）
      │  WS JSON · ws://127.0.0.1:8765（仅回环）
      ▼
-Browser Copilot 插件（MV3 service worker · WebSocket 客户端）
+Cogflo 插件（MV3 service worker · WebSocket 客户端）
      ▼
 在你的 Chrome 浏览器中实际执行操作
 ```
