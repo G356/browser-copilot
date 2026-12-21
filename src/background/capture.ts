@@ -68,7 +68,13 @@ function captureHint(raw: string): string {
  */
 export async function captureVisiblePage(
   scope?: ScopeWindow,
-  opts?: { format?: 'png' | 'jpeg'; quality?: number; tab?: chrome.tabs.Tab },
+  opts?: {
+    format?: 'png' | 'jpeg'
+    quality?: number
+    tab?: chrome.tabs.Tab
+    /** Refuse a capture when the explicit tab is no longer the active tab. */
+    requireActiveTab?: boolean
+  },
 ): Promise<CaptureResult> {
   // An explicit tab (resolved by the caller through resolveAutomationTab) wins:
   // the focused tab may be the workflow editor / popup itself, which must never
@@ -88,6 +94,14 @@ export async function captureVisiblePage(
       error:
         `Cannot capture ${tab.url}: browser-internal, local-file, and Web Store pages ` +
         'are off limits to extensions. Switch to an ordinary http(s) page and try again.',
+    }
+  }
+
+  if (opts?.requireActiveTab && tab.active === false) {
+    return {
+      ok: false,
+      error:
+        'The tab that started this capture is no longer active — switch back to it and retry, so the screenshot and the marks describe the same page.',
     }
   }
 

@@ -33,7 +33,7 @@ watch or stay hands-off.
 | Automation  | Marketplace        | Publish, search, and install shared workflows                                                                       | More → Marketplace               |
 | Integration | Feishu / Lark      | Push results to groups; DM the bot to run tasks remotely                                                            | Tasks → Feishu/Lark              |
 | Integration | MCP local access   | Let coding agents such as Claude Code drive your real Chrome                                                        | Settings → Local agent access    |
-| Integration | Element picker     | Crosshair to copy CSS / text / HTML                                                                                 | More → Settings → Element picker |
+| Integration | Element picker     | Copy elements, or mark several with notes and an annotated screenshot readable directly over MCP                    | More → Settings → Element picker |
 | Data        | Table columns      | Define the data table's columns once; block forms pick them; loops see the columns from the start                   | Workflows → Edit → Data table    |
 | Data        | Excel headers      | Multi-row and merged headers become column keys                                                                     | Workflows → Parse Excel          |
 | Data        | Local file storage | Conversations, skills, workflows and the whole settings object saved as real files, beyond the browser's 10MB quota | Settings → Storage location      |
@@ -424,13 +424,21 @@ synced, not encrypted) — use a local model if that's unacceptable.
 - **Element picker.** Under **More → Settings → Element picker**, switch on a
   crosshair button that sits on every page in its own saved position — drag it
   anywhere, with or without the minimized icon on screen. Click it, hover to
-  highlight, click an element: the CSS selector, the visible
-  text, or the HTML (children included) is copied to your clipboard and the
-  element is recorded for the assistant. Turn on **Select without copying** to
-  only record it — the assistant, or a local agent via
-  `read_selected_element`, can then read the element's selector, tag, text and
-  capped HTML; a pick made on a different URL comes back flagged as stale. The
-  workflow editor's picker is a separate tool and keeps its card.
+  highlight, click an element: the CSS selector, the visible text, or the HTML
+  (children included) is copied to your clipboard and the element is recorded
+  for the local agent. Turn on **Start directly in mark mode** (or click
+  **Mark** in the picker) to mark elements without copying: click one, Ctrl/Cmd+click to add or remove, or drag a marquee to mark everything fully inside.
+  Each mark gets a stable number and an anchored note field for saying how it
+  should change. Press **Screenshot** to capture the visible page, frame the
+  part to keep, and annotate it (text, arrows, rectangles, pen) with the marked
+  elements outlined and numbered. **Save for MCP assistant** keeps the final
+  image and notes in this browser session; a connected MCP client can call
+  `read_selected_context` to receive the labels, selectors and notes as text
+  plus the annotated screenshot as a real MCP image block — no vision-model
+  summary and no image URL. `read_selected_element` also returns each element's
+  notes (and a pick on another URL is flagged stale). The newest marks replace
+  the previous batch, and everything is discarded when the browser session
+  ends. The workflow editor's picker is a separate tool and keeps its card.
 - **Long conversations.** Old page reads and oversized tool results are reclaimed
   through a request projection, so the transcript you keep is never rewritten —
   the model is told when a read was retired and can read the page again. When the
@@ -912,14 +920,18 @@ root after build); the file does not need to sit inside the extension folder.
 
 Tools appear as `browser-copilot` MCP tools (`read_current_page`,
 `snapshot_page`, `read_selected_element`, `click`, `fill`, `open_url`, `run_javascript`,
-`recognize_image`, `get_secret`, `use_skill`, …). With the page element picker
-in **Select without copying** mode, the element you picked is available to
-`read_selected_element` — selector, tag, visible text and capped HTML, with a
-`target` ready for `click` / `fill`, and a pick from another URL flagged as
-stale. Security: the adapter binds loopback only; an optional shared token keeps
-other local processes out; passwords are filled via `get_secret` without their
-values ever reaching the model; tools you disabled in the extension stay
-refused even when asked for.
+`recognize_image`, `get_secret`, `use_skill`, …). Elements you mark with the page element picker are available to
+`read_selected_element` — selector, tag, visible text, capped HTML and notes,
+with a `target` ready for `click` / `fill`, and a pick from another URL flagged
+as stale. The newer `read_selected_context` tool returns the latest marked batch
+in this connection's browser window and, when you took one, the annotated
+screenshot as an MCP `image` content block, so a client that can see images gets
+the user's on-page feedback directly. Security: the adapter binds loopback only;
+an optional shared token keeps other local processes out; passwords are filled
+via `get_secret` without their values ever reaching the model; tools you
+disabled in the extension stay refused even when asked for. Connecting an MCP
+client lets that client read the marks and screenshots you save while it is
+allowed to act in that window.
 The full tool table, per-client config examples, and troubleshooting live in
 [`examples/local-agent/README.md`](examples/local-agent/README.md), with a
 detailed [Claude Code manual](examples/local-agent/CLAUDE-CODE.md).

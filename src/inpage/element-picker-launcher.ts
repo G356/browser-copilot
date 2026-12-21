@@ -30,6 +30,7 @@ import type {
 } from '../lib/messages'
 import { avoidOverlap, clampBox, type Box } from '../lib/floating-layout'
 import { startPicker } from './element-picker'
+import pickerUiCss from '../ui/design-system.css?inline'
 
 const HOST_ID = 'bc-element-picker-launcher'
 const FLOATING_HOST_ID = 'browser-copilot-floating-host'
@@ -74,7 +75,11 @@ function copyFormatOf(value: unknown): CopyFormat {
 }
 
 function label(): string {
-  if (selectOnly) return locale === 'zh' ? '选中页面元素（不复制）' : 'Select a page element'
+  if (selectOnly) {
+    return locale === 'zh'
+      ? '标记页面元素（供 MCP 助手读取）'
+      : 'Mark a page element for your MCP assistant'
+  }
   return locale === 'zh' ? '选择页面元素并复制' : 'Pick a page element and copy it'
 }
 
@@ -223,7 +228,14 @@ function createHost(): HTMLElement {
       const previous = focusBeforePress
       if (previous) {
         if (document.getElementById(PICKER_ID)) return
-        void startPicker({ pickerId: PICKER_ID, mode: 'copy', copyFormat, locale, selectOnly })
+        void startPicker({
+          pickerId: PICKER_ID,
+          mode: 'copy',
+          copyFormat,
+          locale,
+          selectOnly,
+          uiCss: pickerUiCss,
+        })
         restoreFocusSoon(previous)
       }
       return

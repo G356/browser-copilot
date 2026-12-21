@@ -96,6 +96,11 @@ import { releaseWindowAutomationState, warmupOcr } from './driver'
 import { deliverToContentScript } from './content-script-delivery'
 import { handlePickerMessage } from './picker-bridge'
 import {
+  clearPickedForTab,
+  deleteScreenshotDraft,
+  getScreenshotDraftForEditorTab,
+} from './element-selection-store'
+import {
   startRecording,
   stopRecording,
   isRecording,
@@ -853,10 +858,22 @@ function recordStep(
 // cold-start reconciliation below.
 void trimOutboxToBudget().catch(() => undefined)
 
+/** Drops marked batches for closed tabs and drafts for closed editor tabs. */
+function initPickerContextLifecycle(): void {
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    void (async () => {
+      const draft = await getScreenshotDraftForEditorTab(tabId).catch(() => undefined)
+      if (draft) await deleteScreenshotDraft(draft.id).catch(() => {})
+      await clearPickedForTab(tabId).catch(() => {})
+    })()
+  })
+}
+
 // An MV3 worker can start cold on any event (an alarm, a port reconnect, a
 // command). Reconcile schedules and the bot connection at module load so a task
 // is never missed because the worker had not run its install/startup handlers.
 initLastTabTracker()
+initPickerContextLifecycle()
 // Drop closed windows from the panel registry so trigger guards stay honest.
 initScopeWindowCleanup()
 // A run window's per-window driver slots (pin, tab cache) must go when the
@@ -1262,7 +1279,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
 
       // 2. Element picker start/verify/result/cancel/selection.
-      const picker = await handlePickerMessage(message, sender?.tab?.id)
+      const picker = await handlePickerMessage(message, sender?.tab)
       if (picker.handled) {
         sendResponse(picker.response)
         return

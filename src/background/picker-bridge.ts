@@ -22,7 +22,24 @@ import { startPicker } from '../inpage/element-picker'
 import { isInjectablePage } from '../lib/pages'
 import { resolveAutomationTab } from './driver'
 import { normalScopeFromWindowId, type ScopeWindow } from './automation-scope'
-import { rememberPickedElement, rememberPickedElements } from './element-selection-store'
+import {
+  clearPickedBatch,
+  deleteScreenshotDraft,
+  getPickedBatch,
+  getScreenshotDraft,
+  rememberPickedBatch,
+  rememberPickedElement,
+  rememberPickedElements,
+  savePickedScreenshot,
+  saveScreenshotDraft,
+  setScreenshotDraftEditor,
+} from './element-selection-store'
+import { captureVisiblePage } from './capture'
+import { prepareScreenshotImage } from './screenshot-image'
+import { getSettings } from '../lib/storage'
+import { effectiveLocale } from '../lib/i18n'
+import { MAX_IMAGE_DIMENSION } from '../lib/picked-context'
+import type { PickedBatch, PickedScreenshotDraft, PickedScreenshotSave } from '../lib/messages'
 
 export interface PickerStartMessage {
   type: 'picker:start'
@@ -49,7 +66,11 @@ export interface PickerVerifyMessage {
 
 /** Discriminated result of attempting to handle a message. */
 export type PickerHandleResult =
-  { handled: false } | { handled: true; response: { ok: boolean; error?: string } }
+  | { handled: false }
+  | {
+      handled: true
+      response: { ok: boolean; error?: string; draft?: PickedScreenshotDraft }
+    }
 
 /** Inject the picker into the active http(s) tab. */
 async function injectPicker(args: {
@@ -117,13 +138,20 @@ async function injectPicker(args: {
  */
 export async function handlePickerMessage(
   message: unknown,
-  senderTabId?: number,
+  senderTab?: chrome.tabs.Tab,
 ): Promise<PickerHandleResult> {
+  const senderTabId = senderTab?.id
   const msg = message as
     | PickerStartMessage
     | PickerVerifyMessage
     | { type: 'picker:result' | 'picker:cancel' }
     | { type: 'picker:selection'; selection?: unknown; selections?: unknown }
+    | { type: 'picker:context'; batch?: unknown }
+    | { type: 'picker:clear'; batchId?: string }
+    | { type: 'picker:capture'; batchId?: string; viewport?: { width?: unknown; height?: unknown } }
+    | { type: 'annotator.getDraft'; draftId?: string }
+    | { type: 'annotator.save'; draftId?: string; save?: PickedScreenshotSave }
+    | { type: 'annotator.cancel'; draftId?: string }
 
   if (msg.type === 'picker:start') {
     const response = await injectPicker({
@@ -163,6 +191,68 @@ export async function handlePickerMessage(
     return { handled: true, response: { ok: true } }
   }
 
+  if (msg.type === 'picker:context') {
+    if (typeof senderTabId === 'number') {
+      await rememberPickedBatch(senderTabId, msg.batch)
+    }
+    return { handled: true, response: { ok: true } }
+  }
+
+  if (msg.type === 'picker:clear') {
+    if (typeof senderTabId === 'number') {
+      await clearPickedBatch(senderTabId, typeof msg.batchId === 'string' ? msg.batchId : undefined)
+    }
+    return { handled: true, response: { ok: true } }
+  }
+
+  if (msg.type === 'picker:capture') {
+    return { handled: true, response: await captureAndOpenEditor(msg, senderTab) }
+  }
+
+  if (msg.type === 'annotator.getDraft') {
+    const draft = await getScreenshotDraft(typeof msg.draftId === 'string' ? msg.draftId : '')
+    return draft
+      ? { handled: true, response: { ok: true, draft } }
+      : {
+          handled: true,
+          response: { ok: false, error: 'This screenshot draft is no longer available.' },
+        }
+  }
+
+  if (msg.type === 'annotator.save') {
+    const draftId = typeof msg.draftId === 'string' ? msg.draftId : ''
+    const draft = await getScreenshotDraft(draftId)
+    if (!draft) {
+      return {
+        handled: true,
+        response: { ok: false, error: 'This screenshot draft is no longer available.' },
+      }
+    }
+    const saved = await savePickedScreenshot(draft.sourceTabId, draft.batchId, msg.save, {
+      url: draft.sourceUrl,
+      title: draft.sourceTitle,
+    })
+    if (!saved) {
+      return {
+        handled: true,
+        response: {
+          ok: false,
+          error:
+            'The marked selection was replaced before this screenshot was saved. Capture again.',
+        },
+      }
+    }
+    await deleteScreenshotDraft(draftId)
+    if (typeof senderTabId === 'number') closeTabSoon(senderTabId)
+    return { handled: true, response: { ok: true } }
+  }
+
+  if (msg.type === 'annotator.cancel') {
+    await deleteScreenshotDraft(typeof msg.draftId === 'string' ? msg.draftId : '')
+    if (typeof senderTabId === 'number') closeTabSoon(senderTabId)
+    return { handled: true, response: { ok: true } }
+  }
+
   if (msg.type === 'picker:result' || msg.type === 'picker:cancel') {
     // Acknowledged for the page sender; the editor receives this message
     // directly via its own onMessage listener.
@@ -170,4 +260,129 @@ export async function handlePickerMessage(
   }
 
   return { handled: false }
+}
+
+function newId(prefix: string): string {
+  const uuid =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return `${prefix}-${uuid}`
+}
+
+function closeTabSoon(tabId: number): void {
+  setTimeout(() => {
+    void chrome.tabs.remove(tabId).catch(() => {})
+  }, 80)
+}
+
+/**
+ * Captures the source tab's visible viewport and opens the temporary editor.
+ * The picker has already hidden its own UI; the worker verifies the tab is
+ * still active before `captureVisibleTab` so a fast tab switch cannot put a
+ * different page's pixels next to these marks.
+ */
+async function captureAndOpenEditor(
+  msg: { batchId?: string; viewport?: { width?: unknown; height?: unknown } },
+  senderTab?: chrome.tabs.Tab,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!senderTab || typeof senderTab.id !== 'number' || typeof senderTab.windowId !== 'number') {
+    return { ok: false, error: 'No source tab to capture.' }
+  }
+  const viewportWidth = msg.viewport?.width
+  const viewportHeight = msg.viewport?.height
+  if (
+    typeof viewportWidth !== 'number' ||
+    typeof viewportHeight !== 'number' ||
+    !Number.isFinite(viewportWidth) ||
+    !Number.isFinite(viewportHeight) ||
+    viewportWidth <= 0 ||
+    viewportHeight <= 0
+  ) {
+    return { ok: false, error: 'The page viewport size is unavailable.' }
+  }
+
+  const tab = await chrome.tabs.get(senderTab.id).catch(() => undefined)
+  if (!tab || tab.active === false) {
+    return {
+      ok: false,
+      error: 'The tab is no longer active — switch back to the page and try again.',
+    }
+  }
+  if (typeof tab.id !== 'number' || typeof tab.windowId !== 'number') {
+    return { ok: false, error: 'The tab is no longer available.' }
+  }
+
+  const requestedBatchId = typeof msg.batchId === 'string' ? msg.batchId : ''
+  let batch: PickedBatch | undefined
+  if (requestedBatchId) {
+    batch = await getPickedBatch(tab.id)
+    if (!batch || batch.batchId !== requestedBatchId) {
+      return {
+        ok: false,
+        error: 'The marked selection changed while capturing — try the screenshot again.',
+      }
+    }
+  } else {
+    // A screenshot with no marks is a fresh context: a batch left from an
+    // older picker session must not silently ride along in the editor.
+    await clearPickedBatch(tab.id)
+  }
+  const batchId = batch?.batchId ?? (requestedBatchId || newId('batch'))
+  const elements = batch?.elements ?? []
+
+  const shot = await captureVisiblePage(
+    { windowId: tab.windowId },
+    { format: 'jpeg', quality: 92, tab, requireActiveTab: true },
+  )
+  if (!shot.ok) return { ok: false, error: shot.error }
+
+  const image = await prepareScreenshotImage(shot.dataUrl, MAX_IMAGE_DIMENSION)
+  if (!image) {
+    return {
+      ok: false,
+      error: 'Could not prepare the captured screenshot for editing. Try again.',
+    }
+  }
+
+  const settings = await getSettings().catch(() => undefined)
+  const locale = settings
+    ? effectiveLocale(settings.locale, navigator.language) === 'zh-CN'
+      ? 'zh'
+      : 'en'
+    : 'en'
+  const draft: PickedScreenshotDraft = {
+    id: newId('shot'),
+    batchId,
+    sourceTabId: tab.id,
+    sourceWindowId: tab.windowId,
+    sourceUrl: batch?.url ?? tab.url ?? '',
+    sourceTitle: batch?.title ?? tab.title ?? '',
+    locale,
+    createdAt: Date.now(),
+    image,
+    viewport: { width: viewportWidth, height: viewportHeight },
+    elements,
+  }
+  const stored = await saveScreenshotDraft(draft)
+  if (!stored) return { ok: false, error: 'Could not keep the screenshot draft for editing.' }
+
+  try {
+    const editorTab = await chrome.tabs.create({
+      windowId: tab.windowId,
+      index: typeof tab.index === 'number' ? tab.index + 1 : undefined,
+      active: true,
+      url: chrome.runtime.getURL(
+        `src/annotator/index.html?draftId=${encodeURIComponent(draft.id)}`,
+      ),
+    })
+    if (typeof editorTab.id === 'number') {
+      await setScreenshotDraftEditor(draft.id, editorTab.id)
+    }
+    return { ok: true }
+  } catch (error) {
+    await deleteScreenshotDraft(draft.id)
+    const message = error instanceof Error ? error.message : String(error)
+    return { ok: false, error: `Could not open the screenshot editor: ${message}` }
+  }
 }

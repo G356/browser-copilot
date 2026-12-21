@@ -58,6 +58,7 @@ import {
 import { takeoverProviderOf } from '../lib/workflow/ai-takeover'
 import { resolveBridgeTarget, type BridgeIdentity } from './window-policy'
 import { execOnActiveTab, resolveAutomationTab } from './driver'
+import { readSelectedContext } from './selected-context'
 
 /**
  * Bilingual, actionable error for a connection that has no window assignment
@@ -194,8 +195,29 @@ export type ExternalAgentRequest =
       agentName?: string
     }
 
+/** One MCP content block carried to the local adapter (which passes it to the client). */
+export type ExternalMcpContentBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: 'image/png' | 'image/jpeg' }
+
 /** Replies the plugin returns to the local adapter. */
-export type ExternalAgentResponse = { ok: true; data?: unknown } | { ok: false; error: string }
+export type ExternalAgentResponse =
+  { ok: true; data?: unknown; content?: ExternalMcpContentBlock[] } | { ok: false; error: string }
+
+/**
+ * Bridge-only read tool: it is advertised to external MCP clients, not added
+ * to the in-extension assistant's catalogue, because the image is meaningful
+ * only to a client that can receive MCP image content.
+ */
+const SELECTED_CONTEXT_TOOL = {
+  type: 'function',
+  function: {
+    name: 'read_selected_context',
+    description:
+      "Read the user's latest marked elements, their annotations and their annotated screenshot from Browser Copilot's element picker. Returns a text block (labels, selectors, notes, staleness) plus an image block of the annotated screenshot when one was saved. Call this when the user refers to what they marked, annotated or screenshotted. Read-only; the latest batch in this connection's browser window is returned.",
+    parameters: { type: 'object', properties: {} },
+  },
+} as const
 
 /**
  * Read the `closeTabsAtEnd` opt-in off a generation/verify/repair call.
@@ -334,7 +356,10 @@ export async function processAgentRequest(
       // `build` is the hash of the sources this worker was compiled from: a
       // self-test compares it with its own checkout to learn whether the browser
       // picked up the build, instead of trusting that a reload took effect.
-      return { ok: true, data: { tools: TOOLS, build: __BUILD_STAMP__ } }
+      return {
+        ok: true,
+        data: { tools: [...TOOLS, SELECTED_CONTEXT_TOOL], build: __BUILD_STAMP__ },
+      }
 
     case 'tool': {
       if (!req.tool || typeof req.tool !== 'string') {
@@ -350,6 +375,11 @@ export async function processAgentRequest(
         // agent's window.
         const { scope, unbound } = await resolveBridgeTarget(identity)
         if (unbound) return { ok: false, error: unboundAgentError(identity) }
+        // Pull the user's marked batch (and its image content block) directly:
+        // this tool bypasses the text-only in-extension tool loop on purpose.
+        if (req.tool === 'read_selected_context') {
+          return await readSelectedContext(scope)
+        }
         // Developer affordance, handled before anything touches a tab: a local
         // self-test rebuilds `dist` and needs the new code running, and the only
         // alternative is a human clicking reload in chrome://extensions.

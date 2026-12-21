@@ -17,6 +17,7 @@ vi.mock('../src/background/driver', async (importOriginal) => {
 import { advertiseTools, executeTool, modeAutoApproves } from '../src/background/agent'
 import {
   _resetPickedElementWritesForTests,
+  rememberPickedBatch,
   rememberPickedElement,
   rememberPickedElements,
 } from '../src/background/element-selection-store'
@@ -179,5 +180,51 @@ describe('read_selected_element', () => {
     }
     expect(parsed.ok).toBe(false)
     expect(parsed.error).toContain('No element has been picked')
+  })
+
+  it('returns element annotations and screenshot availability for a marked batch', async () => {
+    resolveAutomationTab.mockResolvedValue({ id: 7, url: picked.url })
+    await rememberPickedBatch(7, {
+      batchId: 'batch-1',
+      url: picked.url,
+      title: picked.title,
+      updatedAt: 1_700_000_009_000,
+      elements: [
+        {
+          ...picked,
+          markId: 'mark-1',
+          label: 1,
+          annotation: 'Change the label to 购买',
+          bounds: { x: 1, y: 2, width: 3, height: 4 },
+        },
+      ],
+      screenshot: {
+        dataUrl:
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7Z0ioAAAAASUVORK5CYII=',
+        mimeType: 'image/png',
+        width: 1,
+        height: 1,
+        viewport: { width: 1280, height: 720 },
+        crop: { x: 0, y: 0, width: 1, height: 1 },
+        texts: ['make it blue'],
+        boxesShown: true,
+        visibleLabels: [1],
+      },
+    })
+
+    const parsed = JSON.parse(await executeTool('read_selected_element', {}, baseCtx)) as {
+      ok: boolean
+      elements: { selector: string; label?: number; annotation?: string }[]
+      screenshotPresent: boolean
+      screenshot?: { width: number; boxesShown: boolean }
+    }
+    expect(parsed.ok).toBe(true)
+    expect(parsed.elements[0]).toMatchObject({
+      selector: '#buy',
+      label: 1,
+      annotation: 'Change the label to 购买',
+    })
+    expect(parsed.screenshotPresent).toBe(true)
+    expect(parsed.screenshot).toMatchObject({ width: 1, boxesShown: true })
   })
 })

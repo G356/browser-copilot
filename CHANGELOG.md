@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added — Mark elements with notes and annotated screenshots for MCP assistants
+
+The page element picker can now enter a mark session without copying. Click an
+element, Ctrl/Cmd+click to add or remove details, or drag across several
+elements to mark everything fully inside the marquee. Each mark gets a stable
+number and a note field beside it; notes are saved with the element and returned
+by `read_selected_element`. Press **Screenshot** to capture the visible page,
+frame the area to keep, and annotate it with text, arrows, rectangles, pen
+strokes, and the numbered boxes of the marked elements. The saved image and its
+structure are kept in this browser session. The new MCP tool
+`read_selected_context` returns the latest marked batch in the connected
+assistant's browser window as a text block plus a standard MCP image block, so
+an external assistant such as WorkBuddy can read the user's exact on-page
+feedback without a vision-model round trip. `read_selected_element` keeps its
+old fields and behaviour.
+
 ## [0.6.25] - 2026-12-15
 
 ### Added — Copy blocks across editor windows, and select with Space

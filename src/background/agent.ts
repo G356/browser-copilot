@@ -203,7 +203,7 @@ import {
   waitForNetworkIdle,
 } from './cdp-monitor'
 import { activeTab, readActivePage } from './page'
-import { getPickedElements } from './element-selection-store'
+import { getPickedBatch } from './element-selection-store'
 import { captureVisiblePage } from './capture'
 import { captureElementRobust } from './element-capture'
 import {
@@ -694,7 +694,7 @@ export const TOOLS: WireTool[] = [
     function: {
       name: 'read_selected_element',
       description:
-        'Read the elements picked with the Browser Copilot crosshair: `elements` and aligned `targets` carry CSS selectors, tags, text and capped HTML; the first element also keeps `target`. Ctrl/Cmd+click selects multiple. `stale` means the tab navigated since a pick. Read-only.',
+        'Read the elements picked with the Browser Copilot crosshair: `elements` and aligned `targets` carry CSS selectors, tags, text, capped HTML and `annotation`; the first also keeps `target`. Ctrl/Cmd+click or drag selects multiple. `stale` means the tab navigated since a pick. Read-only.',
       parameters: { type: 'object', properties: {} },
     },
   },
@@ -3235,7 +3235,7 @@ function describeAction(
     case 'form_fields':
       return 'List every fillable field of the current form'
     case 'read_selected_element':
-      return 'Read the element picked on the page'
+      return 'Read the marked elements and annotations on the page'
     case 'list_console_messages':
       return 'Read browser console messages'
     case 'click':
@@ -3829,13 +3829,14 @@ export async function executeTool(
       if (!tab || typeof tab.id !== 'number') {
         return JSON.stringify({ ok: false, error: '没有可读取的标签页。' })
       }
-      const pickedElements = await getPickedElements(tab.id)
+      const batch = await getPickedBatch(tab.id)
+      const pickedElements = batch?.elements ?? []
       const picked = pickedElements[0]
       if (!picked) {
         return JSON.stringify({
           ok: false,
           error:
-            'No element has been picked on this tab yet. Ask the user to click the crosshair button on the page, click an element, then retry. Ctrl/Cmd+click adds more elements (the picker must be enabled in Settings).',
+            'No element has been picked or marked on this tab yet. Ask the user to open the element picker (enabled in Settings), mark an element with a click, Ctrl/Cmd+click or drag-marquee, add notes if wanted, then retry.',
         })
       }
       ctx.lastUrl = tab.url
@@ -3847,6 +3848,7 @@ export async function executeTool(
         primary: { how: 'css', value: element.selector },
         fallbacks: [],
       }))
+      const screenshot = batch?.screenshot
       return JSON.stringify({
         ok: true,
         ...picked,
@@ -3854,6 +3856,18 @@ export async function executeTool(
         stale,
         target: targets[0],
         targets,
+        screenshotPresent: !!screenshot,
+        ...(screenshot
+          ? {
+              screenshot: {
+                width: screenshot.width,
+                height: screenshot.height,
+                boxesShown: screenshot.boxesShown,
+                visibleLabels: screenshot.visibleLabels,
+                texts: screenshot.texts,
+              },
+            }
+          : {}),
       })
     }
 

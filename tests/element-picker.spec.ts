@@ -727,18 +727,30 @@ describe('element picker: copy mode copies on the click', () => {
     expect(execCommand).not.toHaveBeenCalled()
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(sent[2]).toMatchObject({
-      selections: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
+      type: 'picker:context',
+      batch: {
+        elements: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
+      },
     })
     expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(3)
 
-    clickGesture(blank, { ctrlKey: true })
-    expect(sent[3]).toMatchObject({ selections: [{ selector: '#buy' }, { selector: '#shop' }] })
+    controlClickGesture(blank)
+    expect(sent[3]).toMatchObject({
+      type: 'picker:context',
+      batch: { elements: [{ selector: '#buy' }, { selector: '#shop' }] },
+    })
 
-    clickGesture(shop)
+    clickGesture(blank)
     await flushCopy()
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
+    expect(execCommand).not.toHaveBeenCalled()
+    expect(sent[4]).toMatchObject({
+      type: 'picker:context',
+      batch: { elements: [{ selector: '#blank' }] },
+    })
+    dispatchKey('Escape')
     expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(execCommand).not.toHaveBeenCalled()
-    expect(sent).toHaveLength(4)
   })
 
   it('never selects the crosshair that armed it', async () => {
@@ -853,7 +865,6 @@ describe('element picker: select-only copy mode', () => {
   const mountSelectOnly = (args: Partial<PickerArgs> = {}) =>
     startPicker({ pickerId: 'h2', mode: 'copy', selectOnly: true, ...args })
   const pickCard = () => card()?.querySelector('.pick-card') as HTMLElement
-  const highlight = () => card()?.querySelector('.pick-highlight') as HTMLElement
   let copied = ''
   let execCommand: ReturnType<typeof vi.fn>
 
@@ -889,12 +900,12 @@ describe('element picker: select-only copy mode', () => {
     expect(pageSaw).toEqual([])
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(pickCard().style.display).toBe('none')
-    expect(highlight().style.display).toBe('block')
+    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
     expect(document.getElementById('bc-element-picker-toast')).toBeNull()
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({
-      type: 'picker:selection',
-      selections: [{ selector: '#buy', tag: 'button', id: 'buy', text: 'Buy' }],
+      type: 'picker:context',
+      batch: { elements: [{ selector: '#buy', tag: 'button', id: 'buy', text: 'Buy' }] },
     })
   })
 
@@ -913,22 +924,25 @@ describe('element picker: select-only copy mode', () => {
 
     expect(sent).toHaveLength(3)
     expect(sent[2]).toMatchObject({
-      type: 'picker:selection',
-      selections: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
+      type: 'picker:context',
+      batch: {
+        elements: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
+      },
     })
     expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(3)
 
     controlClickGesture(blank)
 
     expect(sent[3]).toMatchObject({
-      selections: [{ selector: '#buy' }, { selector: '#shop' }],
+      type: 'picker:context',
+      batch: { elements: [{ selector: '#buy' }, { selector: '#shop' }] },
     })
     expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(2)
     expect(pageSaw).toEqual([])
     expect(execCommand).not.toHaveBeenCalled()
   })
 
-  it('keeps the selection while the mouse moves, then dismisses on the next click', async () => {
+  it('keeps the selection while the mouse moves, then replaces it on the next click', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'click', () => pageSaw.push('click'))
@@ -936,18 +950,23 @@ describe('element picker: select-only copy mode', () => {
     clickGesture(document.getElementById('buy')!)
     dispatchMouse(document.getElementById('shop')!, 'mousemove')
 
-    expect(highlight().style.display).toBe('block')
+    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
     expect(sent).toHaveLength(1)
 
     clickGesture(document.getElementById('shop')!)
 
-    expect(document.getElementById('bc-element-picker')).toBeNull()
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
+    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
+    expect(sent[1]).toMatchObject({
+      type: 'picker:context',
+      batch: { elements: [{ selector: '#shop' }] },
+    })
     expect(pageSaw).toEqual([])
     expect(execCommand).not.toHaveBeenCalled()
-    expect(sent).toHaveLength(1)
+    dispatchKey('Escape')
   })
 
-  it('selects with Enter, then dismisses with the next Enter, never pressing the page', async () => {
+  it('selects with Enter and keeps the session open, never pressing the page', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'keydown', () => pageSaw.push('keydown'))
@@ -957,13 +976,15 @@ describe('element picker: select-only copy mode', () => {
 
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ type: 'picker:selection' })
+    expect(sent[0]).toMatchObject({ type: 'picker:context' })
     expect(execCommand).not.toHaveBeenCalled()
+    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
 
     dispatchKey('Enter')
-
-    expect(document.getElementById('bc-element-picker')).toBeNull()
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
+    expect(sent).toHaveLength(1)
     expect(pageSaw).toEqual([])
+    dispatchKey('Escape')
   })
 
   it('cancels on Escape without copying or reporting', async () => {
@@ -986,6 +1007,6 @@ describe('element picker: select-only copy mode', () => {
     expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(execCommand).not.toHaveBeenCalled()
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ type: 'picker:selection' })
+    expect(sent[0]).toMatchObject({ type: 'picker:context' })
   })
 })

@@ -181,6 +181,18 @@ describe('mcp-server tools/list wire format', () => {
     const fill = tools!.find((t) => t.name === 'fill')
     const fillSchema = fill!.inputSchema as { required?: string[] }
     expect(fillSchema.required).toEqual(['value'])
+
+    // The read_selected_context picker tool must be advertised even when the
+    // plugin is offline, with no required arguments.
+    const readSelectedContext = tools!.find((t) => t.name === 'read_selected_context')
+    expect(readSelectedContext).toBeDefined()
+    expect(readSelectedContext!.description).toContain('annotated screenshot')
+    const readSelectedContextSchema = readSelectedContext!.inputSchema as {
+      properties?: Record<string, unknown>
+      required?: string[]
+    }
+    expect(readSelectedContextSchema.properties).toEqual({})
+    expect(readSelectedContextSchema.required).toBeUndefined()
   })
 
   it(

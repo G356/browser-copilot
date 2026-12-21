@@ -53,6 +53,17 @@
  * 然后在你的编码 Agent 中添加一条 stdio MCP 配置指向本文件（见同目录 README.md）。
  * 注意：stdout 只输出 JSON-RPC 响应，所有日志一律写入 stderr。
  *
+ * Optional MCP content blocks
+ * ---------------------------
+ * A tools/call reply may carry standard MCP content blocks at `content` or
+ * under `data.content`: text blocks plus image blocks (base64 without the
+ * `data:` prefix, mimeType image/png or image/jpeg). Valid blocks (at most 2;
+ * text <= 1 MiB UTF-8, image <= 2 MiB decoded) pass through unchanged to the
+ * MCP client. Replies without blocks keep the legacy single-text JSON result;
+ * malformed blocks become an isError tool result. Inbound WebSocket frames and
+ * reassembled fragmented messages (RFC 6455 continuation frames) are capped
+ * at 8 MiB.
+ *
  * 安全
  * ----
  * 只绑定 127.0.0.1（回环），外部网络无法访问。
@@ -72,7 +83,17 @@ const HOST = '127.0.0.1';
 const PORT = Number(process.env.BROWSER_COPILOT_PORT) || 8765;
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const REQUEST_TIMEOUT_MS = 120_000; // 等待插件响应超时
-const MAX_FRAME_SIZE = 1 << 20; // 单帧最大 ~1MB
+// Inbound WebSocket frame/message cap: a 2 MiB image becomes ~2.7 MiB of base64
+// plus the text block and JSON overhead, so 1 MiB was too small; 8 MiB leaves
+// room for the largest allowed image while keeping reassembly bounded.
+const MAX_FRAME_SIZE = 8 << 20;
+// MCP content-block bounds; keep MAX_IMAGE_BYTES in sync with
+// MAX_SCREENSHOT_BYTES in src/lib/picked-context.ts.
+const MAX_CONTENT_BLOCKS = 2;
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGE_BASE64_CHARS = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
+const MAX_TEXT_BLOCK_BYTES = 1 << 20;
+const MCP_IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg']);
 
 // ---------------------------------------------------------------------------
 // 共享 token：优先取 --token 参数，否则读环境变量 BROWSER_COPILOT_TOKEN
@@ -193,6 +214,79 @@ function encodeFrame(opcode, payload) {
     header.writeUInt32BE(len >>> 0, 6);
   }
   return Buffer.concat([header, body]);
+}
+
+/**
+ * Incremental RFC 6455 reader for one socket. It reassembles fragmented data
+ * messages (continuation frames), lets control frames through mid-message, and
+ * enforces MAX_FRAME_SIZE per frame and per reassembled message so an oversized
+ * payload is rejected before it is fully buffered. feed() calls onFrame for each
+ * complete logical frame; returning false stops processing (the socket closed).
+ */
+function createFrameStream() {
+  let buffered = Buffer.alloc(0);
+  let fragmentOpcode = 0;
+  let fragmentParts = [];
+  let fragmentBytes = 0;
+
+  const resetFragment = () => {
+    fragmentOpcode = 0;
+    fragmentParts = [];
+    fragmentBytes = 0;
+  };
+
+  return {
+    feed(chunk, onFrame) {
+      buffered = buffered.length === 0 ? chunk : Buffer.concat([buffered, chunk]);
+      while (true) {
+        const frame = parseFrame(buffered); // throws on a frame above MAX_FRAME_SIZE
+        if (!frame) return;
+        buffered = buffered.subarray(frame.consumed);
+
+        // Control frames may interleave between the fragments of a data message.
+        if (frame.opcode >= 0x8) {
+          if (!frame.fin) throw new Error('fragmented control frame');
+          if (frame.payload.length > 125) throw new Error('control frame too large');
+          if (frame.opcode === 0x8) resetFragment();
+          if (onFrame(frame) === false) return;
+          continue;
+        }
+
+        if (frame.opcode === 0x0) {
+          if (fragmentOpcode === 0) throw new Error('unexpected continuation frame');
+          if (fragmentBytes + frame.payload.length > MAX_FRAME_SIZE) {
+            throw new Error('fragmented message too large');
+          }
+          fragmentParts.push(frame.payload);
+          fragmentBytes += frame.payload.length;
+          if (frame.fin) {
+            const payload = Buffer.concat(fragmentParts, fragmentBytes);
+            const opcode = fragmentOpcode;
+            resetFragment();
+            if (onFrame({ fin: true, opcode, payload }) === false) return;
+          }
+          continue;
+        }
+
+        if (frame.opcode === 0x1 || frame.opcode === 0x2) {
+          if (fragmentOpcode !== 0) {
+            throw new Error('new data frame during a fragmented message');
+          }
+          if (frame.fin) {
+            if (onFrame(frame) === false) return;
+            continue;
+          }
+          fragmentOpcode = frame.opcode;
+          fragmentParts = [frame.payload];
+          fragmentBytes = frame.payload.length;
+          continue;
+        }
+
+        // Reserved opcodes are passed through; handleWsFrame ignores them.
+        if (onFrame(frame) === false) return;
+      }
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -331,7 +425,8 @@ function toMcpTools(tools) {
 const STATIC_TOOLS = [
   { name: 'read_current_page', description: 'Read the title, URL, selection, and visible text of the active tab.', properties: { maxChars: { type: 'number' } } },
   { name: 'snapshot_page', description: 'Read the active page AND list its interactive elements (buttons, links, inputs) with refs. Call before clicking or filling.', properties: { maxChars: { type: 'number' }, maxElements: { type: 'number' } } },
-  { name: 'read_selected_element', description: 'Read the elements the user picked with the Browser Copilot crosshair button: `elements` and aligned `targets`, with capped text/HTML. Ctrl/Cmd+click selects multiple.', properties: {} },
+  { name: 'read_selected_element', description: 'Read the elements marked with the Browser Copilot element picker: `elements` and aligned `targets`, with capped text/HTML and each element\'s annotation. Ctrl/Cmd+click, plain clicks and drag-marquee mark several. For annotations plus the annotated screenshot image, call `read_selected_context`.', properties: {} },
+  { name: 'read_selected_context', description: "Read the user's latest marked elements, annotations and annotated screenshot via MCP, returning text plus image content. Read-only; the tab does not need to be active.", properties: {} },
   { name: 'click', description: 'Click an element (button, link, tab, etc.) by its ref from a snapshot.', properties: { ref: { type: 'string' }, target: { type: 'object' }, label: { type: 'string' }, withScreenshot: { type: 'boolean' } } },
   { name: 'recognize_image', description: 'Recognize text/content of an image (CAPTCHA). Pass an `image` data URL/URL, a CSS `selector` to capture, or nothing to screenshot the page.', properties: { image: { type: 'string' }, selector: { type: 'string' }, prompt: { type: 'string' } } },
   { name: 'screenshot', description: 'Capture the page or an element and send it to the vision model for inspection.', properties: { target: { type: 'string' }, prompt: { type: 'string' } } },
@@ -434,7 +529,6 @@ function sendWsRequest(payload) {
 const proxyPending = new Map(); // 上游请求 id -> { resolve, timer }
 let proxyWs = null; // 上游主适配器连接（WS 客户端）
 let proxyConnecting = false;
-let proxyBuffer = Buffer.alloc(0);
 
 /** 客户端 → 服务端帧必须掩码（RFC 6455）。 */
 function encodeClientFrame(opcode, payload) {
@@ -505,21 +599,15 @@ function proxyConnect() {
   req.on('upgrade', (_res, socket) => {
     proxyConnecting = false;
     proxyWs = socket;
-    proxyBuffer = Buffer.alloc(0);
+    const frames = createFrameStream();
     socket.on('data', (chunk) => {
-      proxyBuffer = Buffer.concat([proxyBuffer, chunk]);
-      while (true) {
-        let frame;
-        try {
-          frame = parseFrame(proxyBuffer);
-        } catch {
-          socket.destroy();
-          return;
-        }
-        if (!frame) break;
-        proxyBuffer = proxyBuffer.subarray(frame.consumed);
-        handleProxyFrame(socket, frame);
-        if (socket.destroyed) return;
+      try {
+        frames.feed(chunk, (frame) => {
+          handleProxyFrame(socket, frame);
+          return !socket.destroyed;
+        });
+      } catch {
+        socket.destroy();
       }
     });
     socket.on('close', () => {
@@ -718,22 +806,16 @@ server.on('upgrade', (req, socket) => {
   // 不在升级时抢占：等首条消息再识别是插件还是代理客户端，避免误踢已连的插件。
   log('新的 WS 客户端已连接（等待识别为插件或代理）');
 
-  let buffer = Buffer.alloc(0);
+  const frames = createFrameStream();
   socket.on('data', (chunk) => {
-    buffer = Buffer.concat([buffer, chunk]);
-    while (true) {
-      let frame;
-      try {
-        frame = parseFrame(buffer);
-      } catch (err) {
-        log('帧解析错误:', err.message);
-        socket.destroy();
-        return;
-      }
-      if (!frame) break;
-      buffer = buffer.subarray(frame.consumed);
-      handleWsFrame(socket, frame);
-      if (socket.destroyed) return;
+    try {
+      frames.feed(chunk, (frame) => {
+        handleWsFrame(socket, frame);
+        return !socket.destroyed;
+      });
+    } catch (err) {
+      log('帧解析错误:', err.message);
+      socket.destroy();
     }
   });
 
@@ -780,6 +862,83 @@ const PLUGIN_OFFLINE_MSG =
   '适配器启动后插件会在约 30 秒内自动重连；如需插件保持常连，可单独运行' +
   ' `node mcp-server.mjs --standalone`（见 README）。';
 
+// ---------------------------------------------------------------------------
+// MCP content blocks: an extension tool may return standard MCP blocks instead
+// of a plain `data` value, so text plus an image can reach the client without
+// JSON-stringifying (which would inline a huge base64 image into text).
+// ---------------------------------------------------------------------------
+
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+
+function isValidBase64(value) {
+  return value.length > 0 && value.length % 4 === 0 && BASE64_PATTERN.test(value);
+}
+
+function decodedBase64Bytes(value) {
+  const padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+  return (value.length / 4) * 3 - padding;
+}
+
+/** Validate one block and strip any extra fields before passing it to a client. */
+function normalizeContentBlock(block, index) {
+  const where = `content[${index}]`;
+  if (!block || typeof block !== 'object' || Array.isArray(block)) {
+    throw new Error(`${where} must be an object`);
+  }
+  if (block.type === 'text') {
+    if (typeof block.text !== 'string') throw new Error(`${where}.text must be a string`);
+    if (Buffer.byteLength(block.text, 'utf8') > MAX_TEXT_BLOCK_BYTES) {
+      throw new Error(`${where}.text exceeds ${MAX_TEXT_BLOCK_BYTES} bytes`);
+    }
+    return { type: 'text', text: block.text };
+  }
+  if (block.type === 'image') {
+    if (typeof block.mimeType !== 'string' || !MCP_IMAGE_MIME_TYPES.has(block.mimeType)) {
+      throw new Error(`${where}.mimeType must be image/png or image/jpeg`);
+    }
+    if (typeof block.data !== 'string') {
+      throw new Error(`${where}.data must be a base64 string`);
+    }
+    if (block.data.length > MAX_IMAGE_BASE64_CHARS) {
+      throw new Error(`${where}.data exceeds ${MAX_IMAGE_BYTES} decoded bytes`);
+    }
+    if (!isValidBase64(block.data)) {
+      throw new Error(`${where}.data must be base64 without a data: prefix`);
+    }
+    if (decodedBase64Bytes(block.data) > MAX_IMAGE_BYTES) {
+      throw new Error(`${where}.data exceeds ${MAX_IMAGE_BYTES} decoded bytes`);
+    }
+    return { type: 'image', data: block.data, mimeType: block.mimeType };
+  }
+  throw new Error(`${where}.type must be text or image`);
+}
+
+/**
+ * Returns the validated MCP content blocks when the extension reply carries a
+ * content-block envelope (top-level `content`, or `data.content` as produced
+ * by runToolStandalone); returns null for a plain legacy result; throws when
+ * the envelope is present but malformed so the tool call reports an error.
+ */
+function resolveToolContent(resp) {
+  let candidate;
+  if (Array.isArray(resp.content)) {
+    candidate = resp.content;
+  } else if (
+    resp.data &&
+    typeof resp.data === 'object' &&
+    !Array.isArray(resp.data) &&
+    Array.isArray(resp.data.content)
+  ) {
+    candidate = resp.data.content;
+  } else {
+    return null;
+  }
+  if (candidate.length === 0 || candidate.length > MAX_CONTENT_BLOCKS) {
+    throw new Error(`content must contain 1-${MAX_CONTENT_BLOCKS} blocks`);
+  }
+  return candidate.map((block, index) => normalizeContentBlock(block, index));
+}
+
 async function handleMCPRequest(req) {
   const { id, method, params } = req;
 
@@ -815,6 +974,24 @@ async function handleMCPRequest(req) {
     const args = (params && params.arguments) || {};
     const resp = await sendToPlugin({ type: 'tool', tool: name, args });
     if (resp && resp.ok === true) {
+      try {
+        const blocks = resolveToolContent(resp);
+        if (blocks) {
+          return jsonRpcResult(id, { content: blocks, isError: false });
+        }
+      } catch (err) {
+        log(`tools/call ${name} 返回的 MCP 内容块无效: ${err.message}`);
+        return jsonRpcResult(id, {
+          content: [
+            {
+              type: 'text',
+              text: `Browser Copilot 返回了无效的 MCP 内容块：${err.message}`,
+            },
+          ],
+          isError: true,
+        });
+      }
+      // Legacy tools return plain JSON data; keep wrapping it in one text block.
       return jsonRpcResult(id, {
         content: [{ type: 'text', text: JSON.stringify(resp.data) }],
         isError: false,

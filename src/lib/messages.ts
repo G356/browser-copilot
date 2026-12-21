@@ -1363,7 +1363,98 @@ export interface PickedElement {
   url: string
   title: string
   pickedAt: number
+  /** Stable identity within one mark session; absent on legacy records. */
+  markId?: string
+  /** Stable 1-based label shown beside the element and in the screenshot. */
+  label?: number
+  /** The user's note for this marked element (plain text, capped). */
+  annotation?: string
+  /** Viewport CSS-pixel box at the moment the mark/screenshot was taken. */
+  bounds?: PickedBounds
 }
+
+/** A viewport (CSS px) or screenshot (pixel) rectangle. */
+export interface PickedBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
+ * The saved, annotated screenshot. `dataUrl` is a data:image/png or
+ * data:image/jpeg URL; cropping and any drawn annotations are already baked
+ * into it. `crop` and `viewport` describe the image's provenance.
+ */
+export interface PickedScreenshot {
+  dataUrl: string
+  mimeType: 'image/png' | 'image/jpeg'
+  width: number
+  height: number
+  viewport: { width: number; height: number }
+  crop: PickedBounds
+  /** Free-form text labels added on top of the screenshot. */
+  texts: string[]
+  /** The image includes the selected-element boxes when true. */
+  boxesShown: boolean
+  /** Labels of marked elements whose box intersects the crop. */
+  visibleLabels: number[]
+}
+
+/** One mark session's latest state, per browser tab. */
+export interface PickedBatch {
+  batchId: string
+  url: string
+  title: string
+  updatedAt: number
+  elements: PickedElement[]
+  screenshot?: PickedScreenshot
+}
+
+/**
+ * The input to the temporary screenshot editor. The capture is the full
+ * visible viewport before the user crops; `elements` retain viewport CSS
+ * bounds so the editor can map boxes into image pixels.
+ */
+export interface PickedScreenshotDraft {
+  id: string
+  batchId: string
+  sourceTabId: number
+  sourceWindowId: number
+  sourceUrl: string
+  sourceTitle: string
+  editorTabId?: number
+  locale: 'en' | 'zh'
+  createdAt: number
+  image: { dataUrl: string; width: number; height: number; mimeType: 'image/png' | 'image/jpeg' }
+  viewport: { width: number; height: number }
+  elements: PickedElement[]
+}
+
+/** What the editor commits back to the marked batch. */
+export interface PickedScreenshotSave {
+  elements: PickedElement[]
+  screenshot: PickedScreenshot
+}
+
+/** Picker → worker: persist the current mark session. */
+export interface PickerContextMessage {
+  type: 'picker:context'
+  batch: PickedBatch
+}
+
+/** Picker → worker: capture the source tab and open the editor. */
+export interface PickerCaptureMessage {
+  type: 'picker:capture'
+  batchId: string
+  viewport: { width: number; height: number }
+}
+
+/** Worker messages used by the temporary screenshot editor. */
+export type AnnotatorMessage =
+  | { type: 'annotator.getDraft'; draftId: string }
+  | { type: 'annotator.save'; draftId: string; save: PickedScreenshotSave }
+  | { type: 'annotator.cancel'; draftId: string }
 
 // --- Multi-window picker (unattended window policy = "ask") --------------------
 

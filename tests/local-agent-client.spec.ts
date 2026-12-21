@@ -260,7 +260,10 @@ describe('processAgentRequest · protocol & security gates', () => {
     const result = await processAgentRequest({ type: 'tools.list' }, settings())
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect((result.data as { tools: unknown[] }).tools).toHaveLength(1)
+      const names = (result.data as { tools: { function: { name: string } }[] }).tools.map(
+        (tool) => tool.function.name,
+      )
+      expect(names).toEqual(['click', 'read_selected_context'])
     }
   })
 
@@ -378,7 +381,7 @@ describe('processAgentRequest · protocol & security gates', () => {
     ])
     expect(tools.ok).toBe(true)
     if (tools.ok) {
-      expect((tools.data as { tools: unknown[] }).tools).toHaveLength(1)
+      expect((tools.data as { tools: unknown[] }).tools).toHaveLength(2)
     }
   })
 

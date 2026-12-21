@@ -1394,6 +1394,39 @@ export interface Messages {
   settingsElementPickerFormatText: string
   settingsElementPickerFormatHtml: string
 
+  // Screenshot editor (temporary extension tab opened by the picker)
+  annotatorTitle: string
+  annotatorIntro: string
+  annotatorCropTitle: string
+  annotatorCropHint: string
+  annotatorUseFullViewport: string
+  annotatorCropApply: string
+  annotatorCropTiny: string
+  annotatorAnnotateTitle: string
+  annotatorLoadFailed: string
+  annotatorSaving: string
+  annotatorSave: string
+  annotatorCancel: string
+  annotatorUnsavedConfirm: string
+  annotatorSaved: string
+  annotatorSaveFailed: string
+  annotatorToolSelect: string
+  annotatorToolText: string
+  annotatorToolArrow: string
+  annotatorToolRect: string
+  annotatorToolPen: string
+  annotatorUndo: string
+  annotatorRedo: string
+  annotatorDelete: string
+  annotatorShowBoxes: string
+  annotatorHideBoxes: string
+  annotatorNotesTitle: string
+  annotatorNoNotes: string
+  annotatorShortcutHint: string
+  annotatorCanvasLabel: string
+  annotatorTextInputPlaceholder: string
+  annotatorTextInputHint: string
+
   // Settings · history retention
   settingsHistoryRetentionTitle: string
   settingsHistoryRetentionHint: string
@@ -3162,14 +3195,47 @@ const en: Messages = {
   settingsPageBlocked: ({ reason }) => `The active tab cannot be read. ${reason}`,
   settingsElementPicker: 'Element picker',
   settingsElementPickerIntro:
-    'Show a crosshair button on web pages. Click an element to copy and record it for the local agent, or Ctrl/Cmd+click to select multiple elements without copying.',
+    'Show a crosshair button on web pages. Click an element to copy it; press Mark (or drag / Ctrl-click) to mark and annotate elements, take a screenshot, then let a connected MCP assistant read the marks, notes and annotated image directly.',
   settingsElementPickerEnable: 'Show the picker button on pages',
-  settingsElementPickerSelectOnly:
-    'Select without copying — Ctrl/Cmd+click adds or removes elements; an ordinary click closes',
+  settingsElementPickerSelectOnly: 'Start directly in mark mode (no copy)',
   settingsElementPickerFormat: 'Copy on click',
   settingsElementPickerFormatSelector: 'CSS selector only',
   settingsElementPickerFormatText: 'Visible text only',
   settingsElementPickerFormatHtml: 'HTML (tags + text)',
+
+  annotatorTitle: 'Annotate screenshot',
+  annotatorIntro:
+    'Frame the part to keep, then mark it up. What you save is available to connected MCP assistants as an image plus structured notes.',
+  annotatorCropTitle: 'Frame the screenshot',
+  annotatorCropHint: 'Drag a rectangle to choose what to keep, or keep the full viewport.',
+  annotatorUseFullViewport: 'Use full viewport',
+  annotatorCropApply: 'Continue to annotate',
+  annotatorCropTiny: 'Select a larger area (at least 32 × 32 pixels).',
+  annotatorAnnotateTitle: 'Annotate',
+  annotatorLoadFailed:
+    'This screenshot draft is no longer available. Close this tab and capture it again.',
+  annotatorSaving: 'Saving…',
+  annotatorSave: 'Save for MCP assistant',
+  annotatorCancel: 'Cancel',
+  annotatorUnsavedConfirm: 'Discard this screenshot and its annotations?',
+  annotatorSaved: 'Saved. A connected MCP assistant can now read it.',
+  annotatorSaveFailed: 'Could not save the screenshot. Your edits are still here — try again.',
+  annotatorToolSelect: 'Select / move',
+  annotatorToolText: 'Text',
+  annotatorToolArrow: 'Arrow',
+  annotatorToolRect: 'Rectangle',
+  annotatorToolPen: 'Pen',
+  annotatorUndo: 'Undo',
+  annotatorRedo: 'Redo',
+  annotatorDelete: 'Delete selected annotation',
+  annotatorShowBoxes: 'Show selected-element boxes',
+  annotatorHideBoxes: 'Hide selected-element boxes',
+  annotatorNotesTitle: 'Notes on the marked elements',
+  annotatorNoNotes: 'No element notes yet. Add one here or add text on the image.',
+  annotatorShortcutHint: 'Delete removes the selected annotation. Ctrl/Cmd+Z undoes.',
+  annotatorCanvasLabel: 'Screenshot annotation canvas',
+  annotatorTextInputPlaceholder: 'Write an annotation…',
+  annotatorTextInputHint: 'Enter saves · Shift+Enter adds a line break · Esc cancels',
 
   settingsHistoryRetentionTitle: 'History retention',
   settingsHistoryRetentionHint:
@@ -4883,13 +4949,46 @@ const zhCN: Messages = {
   settingsPageBlocked: ({ reason }) => `当前标签页无法读取。${reason}`,
   settingsElementPicker: '元素选择器',
   settingsElementPickerIntro:
-    '在网页上显示一个十字准星按钮。普通点击会复制元素并记录给本地 Agent；Ctrl/Cmd+点击可选择多个元素（不复制）。',
+    '在网页上显示一个十字准星按钮。普通点击会复制元素；点击“标记”或直接框选 / Ctrl+点击，可标记并批注多个元素、截图，然后由连接的外部 MCP 助手直接读取标记、批注和带标注的图片。',
   settingsElementPickerEnable: '在网页上显示元素选择按钮',
-  settingsElementPickerSelectOnly: '选中但不复制（Ctrl/Cmd+点击添加或移除元素，普通点击关闭）',
+  settingsElementPickerSelectOnly: '直接进入标记模式（不复制）',
   settingsElementPickerFormat: '点击后复制的内容',
   settingsElementPickerFormatSelector: '仅 CSS 选择器',
   settingsElementPickerFormatText: '仅文本',
   settingsElementPickerFormatHtml: 'HTML（标签 + 文本）',
+
+  annotatorTitle: '标注截图',
+  annotatorIntro:
+    '框选要保留的区域，然后添加标注。保存后，已连接的 MCP 助手可直接把图片和结构化说明一起读走。',
+  annotatorCropTitle: '框选截图区域',
+  annotatorCropHint: '拖动矩形决定保留范围，也可以直接保留整个视口。',
+  annotatorUseFullViewport: '使用整个视口',
+  annotatorCropApply: '下一步：添加标注',
+  annotatorCropTiny: '请框选更大的区域（至少 32 × 32 像素）。',
+  annotatorAnnotateTitle: '添加标注',
+  annotatorLoadFailed: '这张截图草稿已失效。请关闭标签页并重新截图。',
+  annotatorSaving: '保存中…',
+  annotatorSave: '保存给 MCP 助手',
+  annotatorCancel: '取消',
+  annotatorUnsavedConfirm: '放弃这张截图和上面的标注吗？',
+  annotatorSaved: '已保存，已连接的 MCP 助手现在可以读取。',
+  annotatorSaveFailed: '截图保存失败，编辑内容还在，请重试。',
+  annotatorToolSelect: '选择 / 移动',
+  annotatorToolText: '文字',
+  annotatorToolArrow: '箭头',
+  annotatorToolRect: '矩形',
+  annotatorToolPen: '画笔',
+  annotatorUndo: '撤销',
+  annotatorRedo: '重做',
+  annotatorDelete: '删除选中的标注',
+  annotatorShowBoxes: '显示选中元素框',
+  annotatorHideBoxes: '隐藏选中元素框',
+  annotatorNotesTitle: '已标记元素的批注',
+  annotatorNoNotes: '还没有元素批注。可以在这里添加，也可以在图上写文字。',
+  annotatorShortcutHint: 'Delete 删除选中的标注，Ctrl/Cmd+Z 撤销。',
+  annotatorCanvasLabel: '截图标注画布',
+  annotatorTextInputPlaceholder: '写下批注…',
+  annotatorTextInputHint: 'Enter 保存 · Shift+Enter 换行 · Esc 取消',
 
   settingsHistoryRetentionTitle: '历史记录保留上限',
   settingsHistoryRetentionHint:
