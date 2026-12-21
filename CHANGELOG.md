@@ -39,6 +39,17 @@ offset and every scrolled ancestor's offset before measuring and restores them
 once the new height is written, before paint, so typing at the bottom of a long
 field keeps the form where the user was.
 
+### Changed — New app icon
+
+The blue brain/circuit artwork supplied for the brand replaces the lucide
+robot as the Cogflo icon. The white backdrop and the source watermark are
+gone, leaving the circular mark with transparent corners; 16, 32, 48 and
+128px PNGs are generated from one cleaned master and written to both the
+extension and website icon folders. Toolbar sizes get a light contrast pass on
+the white artwork so the brain and circuits stay legible. The social preview
+now embeds the same icon, while the extension ID, storage paths and manifest
+icon paths are unchanged.
+
 ### Changed — Renamed to Cogflo
 
 The project is now **Cogflo** and its repository lives at
