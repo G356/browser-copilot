@@ -1,11 +1,11 @@
 /**
  * The shipped app icon set.
  *
- * `scripts/generate-icons.mjs` derives every size from the cleaned brain /
- * circuit master, and writes the extension (`public/icons`) and website
- * (`website/icons`) copies together. These checks fail if a size is missing,
- * is not a square RGBA PNG of the expected dimension, or the two copies drift
- * apart — all of which would ship a stale or broken brand icon.
+ * `scripts/generate-icons.mjs` derives every size from the cleaned, tightly
+ * cropped C-shaped circuit master, and writes the extension (`public/icons`)
+ * and website (`website/icons`) copies together. These checks fail if a size
+ * is missing, is not a square RGBA PNG of the expected dimension, or the two
+ * copies drift apart — all of which would ship a stale or broken brand icon.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'

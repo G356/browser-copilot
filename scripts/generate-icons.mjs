@@ -1,21 +1,21 @@
 /**
  * Generates the extension and website icons from the clean master artwork.
  *
- * The master (`scripts/assets/icon-source.png`) is the Cogflo brain/circuit
- * mark supplied for the December 2026 icon refresh. It was cleaned once: the
- * white square backdrop, the "AI生成" watermark and everything outside the
- * circular mark are transparent, so this file is the source of truth for the
- * icon rather than a hand-rescaled PNG. The script derives every toolbar size
- * for the extension (`public/icons/`) and the website (`website/icons/`), so
- * the two committed copies stay in step.
+ * The master (`scripts/assets/icon-source.png`) is the Cogflo "C" circuit
+ * mark supplied for the December 2026 icon refresh. It was cleaned once from
+ * the 1280x1280 source: the white backdrop and the "AI生成" watermark were
+ * removed, the alpha edge was un-matted from white, and the mark was cropped
+ * to its own bounds so it fills the square — its full height touches the top
+ * and bottom edges. This file is the source of truth for the icon rather than
+ * a hand-rescaled PNG. The script derives every toolbar size for the extension
+ * (`public/icons/`) and the website (`website/icons/`), so the two committed
+ * copies stay in step.
  *
  * Sizes are produced by an area-averaged downscale in premultiplied alpha.
- * That keeps the blue circle smooth and stops a naive RGBA resize from
- * leaving a white fringe around its edge. The artwork is blue (almost no red)
- * against white, so the averaged red channel measures white coverage; a short
- * smoothstep on that coverage keeps the brain and circuits legible at 16-32px
- * instead of washing them into a pale blur. No image dependency is needed:
- * the master is 8-bit RGBA PNG, decoded here with Node's own zlib.
+ * That keeps the gradient and the anti-aliased edges of the open C smooth and
+ * stops a naive RGBA resize from leaving a white fringe around its outline.
+ * No image dependency is needed: the master is 8-bit RGBA PNG, decoded here
+ * with Node's own zlib.
  *
  * Run with: pnpm icons (node scripts/generate-icons.mjs)
  */
@@ -30,10 +30,6 @@ const OUTPUT_DIRS = [join(HERE, '..', 'public', 'icons'), join(HERE, '..', 'webs
 
 /** Sizes Chrome asks for across the toolbar, management page, and store. */
 const SIZES = [16, 32, 48, 128]
-
-/** White-coverage band remapped to a crisp edge; blue stays below and white above. */
-const WHITE_EDGE_LOW = 0.2
-const WHITE_EDGE_HIGH = 0.8
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -168,39 +164,9 @@ function downscale(source, size) {
       }
       const outIndex = (y * size + x) * 4
       if (alpha > 0) {
-        const straightRed = red / alpha
-        const straightGreen = green / alpha
-        const straightBlue = blue / alpha
-        // The artwork's blue has ~zero red, so straightRed/255 is the white
-        // coverage. Sharpen that coverage, recovering the blue underneath from
-        // the same pixel: pixel = blue * (1 - white) + white * 255.
-        const white = Math.min(1, Math.max(0, straightRed / 255))
-        const edgeT = Math.min(
-          1,
-          Math.max(0, (white - WHITE_EDGE_LOW) / (WHITE_EDGE_HIGH - WHITE_EDGE_LOW)),
-        )
-        const crispWhite = edgeT * edgeT * (3 - 2 * edgeT)
-        let outRed = 255
-        let outGreen = 255
-        let outBlue = 255
-        if (white <= 0.97) {
-          const backgroundWeight = Math.max(1 - white, 0.04)
-          const blueRed = Math.min(255, Math.max(0, (straightRed - 255 * white) / backgroundWeight))
-          const blueGreen = Math.min(
-            255,
-            Math.max(0, (straightGreen - 255 * white) / backgroundWeight),
-          )
-          const blueBlue = Math.min(
-            255,
-            Math.max(0, (straightBlue - 255 * white) / backgroundWeight),
-          )
-          outRed = blueRed * (1 - crispWhite) + 255 * crispWhite
-          outGreen = blueGreen * (1 - crispWhite) + 255 * crispWhite
-          outBlue = blueBlue * (1 - crispWhite) + 255 * crispWhite
-        }
-        out[outIndex] = Math.round(outRed)
-        out[outIndex + 1] = Math.round(outGreen)
-        out[outIndex + 2] = Math.round(outBlue)
+        out[outIndex] = Math.round(red / alpha)
+        out[outIndex + 1] = Math.round(green / alpha)
+        out[outIndex + 2] = Math.round(blue / alpha)
         out[outIndex + 3] = Math.round((alpha / weightSum) * 255)
       }
     }

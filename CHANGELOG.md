@@ -41,14 +41,13 @@ field keeps the form where the user was.
 
 ### Changed — New app icon
 
-The blue brain/circuit artwork supplied for the brand replaces the lucide
-robot as the Cogflo icon. The white backdrop and the source watermark are
-gone, leaving the circular mark with transparent corners; 16, 32, 48 and
-128px PNGs are generated from one cleaned master and written to both the
-extension and website icon folders. Toolbar sizes get a light contrast pass on
-the white artwork so the brain and circuits stay legible. The social preview
-now embeds the same icon, while the extension ID, storage paths and manifest
-icon paths are unchanged.
+The Cogflo icon is now the blue "C" circuit mark supplied for the brand: the
+white backdrop and the source watermark are gone, the mark is un-matted from
+white and cropped to its own bounds so it fills the icon square (full height,
+with only the slight side margin the mark's own proportions require). 16, 32,
+48 and 128px PNGs are generated from one cleaned master for both the extension
+and website icon folders, and the social preview embeds the same icon. The
+extension ID, storage paths and manifest icon paths are unchanged.
 
 ### Changed — Renamed to Cogflo
 

@@ -1,7 +1,9 @@
 # 应用图标换新：蓝底脑电路标志
 
+> 2026-12-21 晚些时候用户提供了新的「C」形电路标志并要求铺满画框：当前图标与生成规则已改为 [`2026-12-21-app-icon-c-mark-design.md`](./2026-12-21-app-icon-c-mark-design.md)，本文保留为中午圆形脑电路版本的记录。
+
 - 日期：2026-12-21
-- 状态：已实现（2026-12-21）
+- 状态：已实现（2026-12-21）；随后被 C 形标志版本取代
 - 相关：`scripts/generate-icons.mjs`、`scripts/assets/icon-source.png`、`public/icons/`、`website/icons/`、`website/og-image.svg`、`tests/app-icon.spec.ts`
 
 ## 目标
