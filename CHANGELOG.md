@@ -18,12 +18,19 @@ picker with those marks restored and that note focused for editing. Press
 **Screenshot** to open a Feishu-style editor overlay in the same tab: drag to
 select an area (or click for the full page) and annotate immediately from the
 floating toolbar — rectangle, ellipse, arrow, pen and text, with stroke
-width/colour controls and undo. Marked elements' numbered boxes and note
-callouts stay on the image. **Download** saves the image locally; **✓** copies
-the flattened annotated PNG to the clipboard and commits the image and notes to
-the browser session in one action, with no separate save-for-MCP step. (This
-pass covers Feishu's core annotation tools; its label, mosaic, OCR and
-desktop-only capture features are not included.) The new MCP tool
+width/colour controls and undo. After release, the selected frame can be moved
+from empty space or resized from eight handles, with annotations staying fixed
+to the screenshot. Marked elements' numbered boxes and note callouts stay on the
+image. **Download** saves the image locally; **✓** copies the flattened
+annotated PNG to the clipboard and commits the image and notes to the browser
+session in one action, with no separate save-for-MCP step. **Pin to page** saves
+the screenshot to MCP without copying and leaves a small draggable preview on
+the page (click to enlarge, close to dismiss); one card at a time, and a refresh
+removes the card while the saved screenshot remains readable through MCP.
+Hovering the crosshair now offers **Mark** and **Screenshot** shortcuts (the
+crosshair's own click still copies); the Screenshot shortcut keeps the current
+marks. (This pass covers Feishu's core annotation tools; its label, mosaic, OCR
+and desktop-only capture features are not included.) The new MCP tool
 `read_selected_context` returns the latest marked batch in the connected
 assistant's browser window as a text block plus a standard MCP image block, so
 external assistants such as WorkBuddy can read the feedback directly. Editing

@@ -33,7 +33,13 @@ import type {
 import { avoidOverlap, clampBox, type Box } from '../lib/floating-layout'
 import { closeAnnotatorOverlay, openAnnotatorOverlay } from '../annotator/overlay'
 import { startPicker } from './element-picker'
+import {
+  createPickerHoverActions,
+  PICKER_CAPTURE_TOAST_HOST_ID,
+  PICKER_HOVER_ACTIONS_HOST_ID,
+} from './picker-hover-actions'
 import { createPickerMarksLayer, PICKER_MARKS_LAYER_HOST_ID } from './picker-marks-layer'
+import { createPickerPinnedLayer, PICKER_PINNED_LAYER_HOST_ID } from './picker-pinned-layer'
 import rawPickerUiCss from '../ui/design-system.css?inline'
 
 const HOST_ID = 'bc-element-picker-launcher'
@@ -63,6 +69,10 @@ let marks: PickedElement[] = []
 let pickerOpen = false
 /** The screenshot overlay covers the page; hide persistent marks while it is open. */
 let overlayOpen = false
+/** A direct crosshair capture is running: every page-level control is hidden. */
+let captureBusy = false
+/** The enlarged pinned preview is modal: hide the crosshair and hover menu. */
+let pinnedViewerOpen = false
 
 // --- instance ownership -------------------------------------------------------
 // A reinjected copy takes over the DOM its dead predecessor left behind: that
@@ -100,7 +110,11 @@ for (const stale of document.querySelectorAll<HTMLElement>(`#${PICKER_HOST_ID}`)
   }
   stale.remove()
 }
-for (const stale of document.querySelectorAll(`#${PICKER_MARKS_LAYER_HOST_ID}`)) stale.remove()
+for (const stale of document.querySelectorAll(
+  `#${PICKER_MARKS_LAYER_HOST_ID}, #${PICKER_PINNED_LAYER_HOST_ID}, #${PICKER_HOVER_ACTIONS_HOST_ID}, #${PICKER_CAPTURE_TOAST_HOST_ID}`,
+)) {
+  stale.remove()
+}
 closeAnnotatorOverlay()
 
 const marksLayer = createPickerMarksLayer({
@@ -108,17 +122,52 @@ const marksLayer = createPickerMarksLayer({
   getLocale: () => locale,
   onEdit: (label) => openResumePicker(label),
 })
+const hoverActions = createPickerHoverActions({
+  uiCss: pickerUiCss,
+  getLocale: () => locale,
+  onMark: () => openResumePicker(),
+  onScreenshot: () => {
+    void captureScreenshotFromPage()
+  },
+})
+const pinnedLayer = createPickerPinnedLayer({
+  uiCss: pickerUiCss,
+  getLocale: () => locale,
+  onEnlargedChange: (open) => {
+    pinnedViewerOpen = open
+    if (open) hoverActions.hide()
+    renderCrosshair()
+  },
+})
 
-function renderMarksLayer(): void {
-  if (enabled && marks.length > 0 && !pickerOpen && !overlayOpen) marksLayer.show()
+/** The crosshair hides while the overlay, a capture or the pinned modal owns the page. */
+function renderCrosshair(): void {
+  const host = ownedHost
+  if (!host?.isConnected) return
+  host.style.display = !enabled || overlayOpen || captureBusy || pinnedViewerOpen ? 'none' : 'block'
+}
+
+/**
+ * Keep every page-level control consistent with one state: persistent marks and
+ * the pinned card show only on an idle page; the hover menu hides as soon as
+ * the picker, overlay or a capture takes over.
+ */
+function renderPageControls(): void {
+  const pageBusy = !enabled || pickerOpen || overlayOpen || captureBusy
+  if (!pageBusy && marks.length > 0) marksLayer.show()
   else marksLayer.hide()
+  if (!pageBusy) pinnedLayer.show()
+  else pinnedLayer.hide()
+  if (pageBusy) hoverActions.hide()
+  renderCrosshair()
 }
 
 /** Reopen the picker on the tab's saved marks, optionally focusing one note. */
 function openResumePicker(focusNote?: number): void {
   if (!enabled || document.getElementById(PICKER_HOST_ID)) return
+  hoverActions.hide()
   pickerOpen = true
-  renderMarksLayer()
+  renderPageControls()
   void startPicker({
     pickerId: PICKER_ID,
     mode: 'copy',
@@ -130,30 +179,78 @@ function openResumePicker(focusNote?: number): void {
     ...(typeof focusNote === 'number' ? { focusNote } : {}),
   }).catch(() => {
     pickerOpen = false
-    renderMarksLayer()
+    renderPageControls()
   })
 }
 
 /** Mount the screenshot editor over this tab, from a draft the worker owns. */
 function openOverlayForDraft(draftId: string): { ok: boolean; error?: string } {
   overlayOpen = true
-  renderMarksLayer()
+  hoverActions.hide()
+  renderPageControls()
   try {
     openAnnotatorOverlay(draftId, pickerUiCss, {
+      // Pin runs before close: the image is stored while the layer is hidden,
+      // then the close restores the page and reveals the card.
+      onPinned: (imageDataUrl) => pinnedLayer.pin(imageDataUrl),
       onClose: () => {
         overlayOpen = false
-        renderMarksLayer()
+        renderPageControls()
       },
     })
     return { ok: true }
   } catch (error) {
     overlayOpen = false
-    renderMarksLayer()
+    renderPageControls()
     return {
       ok: false,
       error: error instanceof Error ? error.message : 'The screenshot overlay could not open.',
     }
   }
+}
+
+function waitForPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    } else {
+      setTimeout(resolve, 40)
+    }
+  })
+}
+
+/**
+ * The crosshair's Screenshot action: hide every page-level control, let the
+ * worker capture the visible tab (carrying the tab's current marks), and open
+ * the editor. The overlay's own open/close drives the hidden state via
+ * `overlayOpen`; a failure restores the page and reports the worker error.
+ */
+async function captureScreenshotFromPage(): Promise<void> {
+  if (!enabled || captureBusy || pickerOpen || overlayOpen) return
+  if (document.getElementById(PICKER_HOST_ID)) return
+  captureBusy = true
+  hoverActions.hide()
+  renderPageControls()
+  await waitForPaint()
+  let response: { ok?: boolean; error?: string } | undefined
+  try {
+    response = (await chrome.runtime.sendMessage({
+      type: 'picker:capture',
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      useExistingBatch: true,
+    })) as { ok?: boolean; error?: string } | undefined
+  } catch {
+    response = undefined
+  }
+  captureBusy = false
+  if (response?.ok === true) {
+    // The worker sends `annotator.open` before replying, so `overlayOpen` is
+    // already true and the controls stay hidden until the editor closes.
+    renderPageControls()
+    return
+  }
+  renderPageControls()
+  hoverActions.showCaptureError(response?.error)
 }
 
 // The picker host is added/removed directly under <html>. Watching that one
@@ -163,7 +260,7 @@ new MutationObserver(() => {
   const open = document.getElementById(PICKER_HOST_ID) !== null
   if (open !== pickerOpen) {
     pickerOpen = open
-    renderMarksLayer()
+    renderPageControls()
   }
 }).observe(document.documentElement, { childList: true })
 
@@ -295,11 +392,23 @@ function createHost(): HTMLElement {
   // dropdowns). `preventDefault` keeps the click, it only suppresses the focus.
   button.tabIndex = -1
 
+  // Hovering the crosshair reveals Mark / Screenshot without changing the
+  // click behaviour. The hover menu cancels its own hide timer when the
+  // pointer moves into it, so travelling from the crosshair to a button works.
+  button.addEventListener('pointerenter', () => {
+    if (!enabled || pickerOpen || overlayOpen || captureBusy || pinnedViewerOpen) return
+    if (dragPointerId !== null) return
+    if (document.getElementById(PICKER_HOST_ID)) return
+    hoverActions.show(iconAt(currentPos ?? defaultPosition()))
+  })
+  button.addEventListener('pointerleave', () => hoverActions.hideSoon())
+
   button.addEventListener('pointermove', (event) => {
     if (dragPointerId !== event.pointerId || !dragOrigin) return
     const dx = event.clientX - dragStart.x
     const dy = event.clientY - dragStart.y
     if (!dragged && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+    if (!dragged) hoverActions.hide()
     dragged = true
     const box = clampBox(
       { ...dragOrigin, left: dragOrigin.left + dx, top: dragOrigin.top + dy },
@@ -325,8 +434,9 @@ function createHost(): HTMLElement {
       const previous = focusBeforePress
       if (previous) {
         if (document.getElementById(PICKER_HOST_ID)) return
+        hoverActions.hide()
         pickerOpen = true
-        renderMarksLayer()
+        renderPageControls()
         void startPicker({
           pickerId: PICKER_ID,
           mode: 'copy',
@@ -336,7 +446,7 @@ function createHost(): HTMLElement {
           uiCss: pickerUiCss,
         }).catch(() => {
           pickerOpen = false
-          renderMarksLayer()
+          renderPageControls()
         })
         restoreFocusSoon(previous)
       }
@@ -382,6 +492,10 @@ function installPressGuard(): void {
     event.preventDefault()
     event.stopImmediatePropagation()
     if (event.type !== 'pointerdown') return
+    // The press is on the crosshair: it will either click (opening the picker)
+    // or drag, so the hover menu and an enlarged pinned preview yield first.
+    hoverActions.hide()
+    pinnedLayer.closeEnlarged()
     if (document.activeElement instanceof Element) focusBeforePress = document.activeElement
     pressPointerId = (event as PointerEvent).pointerId
     dragPointerId = pressPointerId
@@ -441,7 +555,7 @@ function mount(): void {
   if (ownedHost.parentElement !== document.documentElement) {
     document.documentElement.appendChild(ownedHost)
   }
-  ownedHost.style.display = 'block'
+  renderCrosshair()
   applyPosition()
   applyLabel()
 }
@@ -451,6 +565,7 @@ function unmount(): void {
   dropStaleHosts()
   ownedHost?.remove()
   ownedHost = null
+  hoverActions.hide()
 }
 
 // The plugin window mounts and unmounts as the panel minimizes and expands.
@@ -461,6 +576,7 @@ new MutationObserver(() => {
 
 window.addEventListener('resize', () => {
   if (enabled) applyPosition()
+  hoverActions.hide()
 })
 
 installPressGuard()
@@ -481,7 +597,7 @@ void chrome.runtime
     }
     enabled = status?.enabled === true
     if (enabled) mount()
-    renderMarksLayer()
+    renderPageControls()
   })
   .catch(() => {})
 
@@ -498,14 +614,14 @@ chrome.runtime.onMessage.addListener(
       enabled = control.enabled === true
       if (enabled) mount()
       else unmount()
-      renderMarksLayer()
+      renderPageControls()
       sendResponse({ ok: true })
       return
     }
     if (msg.type === 'elementPicker.marks') {
       marks = Array.isArray(msg.marks) ? msg.marks : []
       marksLayer.setMarks(marks)
-      renderMarksLayer()
+      renderPageControls()
       sendResponse({ ok: true })
       return
     }

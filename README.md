@@ -432,7 +432,9 @@ synced, not encrypted) — use a local model if that's unacceptable.
   anywhere, with or without the minimized icon on screen. Click it, hover to
   highlight, click an element: the CSS selector, the visible text, or the HTML
   (children included) is copied to your clipboard and the element is recorded
-  for the local agent. Turn on **Start directly in mark mode** (or click
+  for the local agent. Hovering the crosshair also reveals **Mark** and
+  **Screenshot** shortcuts, while the crosshair's own click keeps copying. Turn
+  on **Start directly in mark mode** (or click
   **Mark** in the picker) to mark elements without copying: click one,
   Ctrl/Cmd+click to add or remove, or drag a marquee to mark everything fully
   inside. Each mark gets a stable number and an anchored note field for saying
@@ -443,15 +445,22 @@ synced, not encrypted) — use a local model if that's unacceptable.
   browser window change): drag to select an area (the rest dims), or click for
   the full page, and the floating toolbar appears under the selection so you can
   annotate immediately — rectangle, ellipse, arrow, pen or text, with stroke
-  width/colour controls for shapes and colour for text, plus undo. Marked
+  width/colour controls for shapes and colour for text, plus undo. After
+  release, drag the frame from empty space to move it or drag any of its eight
+  handles to resize it; annotations stay fixed to the screenshot. Marked
   elements are still outlined and numbered, and their notes appear as callouts.
   **Download** saves the image locally; **✓** copies the flattened annotated PNG
   to the clipboard and commits the image plus notes to this browser session in
-  one action. Clipboard writes only work on secure pages (HTTPS); on an HTTP
-  page the screenshot is still available to MCP and the overlay offers
-  Download/Close. There is no separate save-for-MCP step. This first pass covers
-  Feishu's core annotation tools; its label, mosaic, OCR and desktop-only capture
-  features are not included. A connected MCP client can call
+  one action. **Pin to page** instead saves the screenshot to MCP without
+  copying and leaves a small draggable preview on the page (click to enlarge,
+  close to dismiss); one preview at a time, and a refresh removes it while the
+  saved screenshot stays readable through MCP. Clipboard writes only work on
+  secure pages (HTTPS); on an HTTP page the screenshot is still available to MCP
+  and the overlay offers Download/Close. There is no separate save-for-MCP step.
+  Using the **Screenshot** shortcut from the crosshair keeps the current marks
+  in the capture. This first pass covers Feishu's core annotation tools; its
+  label, mosaic, OCR and desktop-only capture features are not included. A
+  connected MCP client can call
   `read_selected_context` to receive the labels, selectors and notes as text
   plus the annotated screenshot as a real MCP image block — no vision-model
   summary and no image URL. `read_selected_element` also returns each element's

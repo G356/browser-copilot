@@ -44,9 +44,13 @@ import {
   isCropValid,
   isFullImageCrop,
   layoutText,
+  MIN_CROP_SIZE,
+  moveCrop,
   nextAnnotationId,
   normalizeRect,
   penPathLength,
+  resizeCrop,
+  shiftAnnotation,
   textBlockSize,
   textWrapWidth,
   translateAnnotation,
@@ -55,6 +59,7 @@ import {
   type AnnotationState,
   type ArrowAnnotation,
   type EditorAnnotation,
+  type EllipseAnnotation,
   type RectAnnotation,
   type TextAnnotation,
   type TextMeasurer,
@@ -599,6 +604,138 @@ describe('hit testing and bounds', () => {
         charMeasure,
       ),
     ).toEqual({ x: 10, y: 5, width: 20, height: 15 })
+  })
+})
+
+describe('crop frame manipulation', () => {
+  it('moves a selection inside the image while preserving its size', () => {
+    const start = { x: 100, y: 100, width: 200, height: 150 }
+    expect(moveCrop(start, IMAGE, 50, -30)).toEqual({ x: 150, y: 70, width: 200, height: 150 })
+    expect(moveCrop(start, IMAGE, 1000, 1000)).toEqual({ x: 600, y: 450, width: 200, height: 150 })
+    expect(moveCrop(start, IMAGE, -1000, -1000)).toEqual({ x: 0, y: 0, width: 200, height: 150 })
+  })
+
+  it('resizes from a handle within the image and never below the minimum', () => {
+    const start = { x: 100, y: 100, width: 200, height: 150 }
+    expect(resizeCrop(start, IMAGE, 'se', 50, 40)).toEqual({
+      x: 100,
+      y: 100,
+      width: 250,
+      height: 190,
+    })
+    expect(resizeCrop(start, IMAGE, 'nw', 30, 20)).toEqual({
+      x: 130,
+      y: 120,
+      width: 170,
+      height: 130,
+    })
+    expect(resizeCrop(start, IMAGE, 'n', 0, 20)).toEqual({
+      x: 100,
+      y: 120,
+      width: 200,
+      height: 130,
+    })
+    expect(resizeCrop(start, IMAGE, 'w', 20, 0)).toEqual({
+      x: 120,
+      y: 100,
+      width: 180,
+      height: 150,
+    })
+    expect(resizeCrop(start, IMAGE, 'se', 1000, 1000)).toEqual({
+      x: 100,
+      y: 100,
+      width: 700,
+      height: 500,
+    })
+    expect(resizeCrop(start, IMAGE, 'e', -1000, 0)).toEqual({
+      x: 100,
+      y: 100,
+      width: MIN_CROP_SIZE,
+      height: 150,
+    })
+    expect(resizeCrop(start, IMAGE, 'nw', 1000, 1000)).toEqual({
+      x: 268,
+      y: 218,
+      width: MIN_CROP_SIZE,
+      height: MIN_CROP_SIZE,
+    })
+    // A selection that started smaller than 32px may not shrink further.
+    expect(resizeCrop({ x: 10, y: 10, width: 20, height: 16 }, IMAGE, 'se', 100, 100)).toEqual({
+      x: 10,
+      y: 10,
+      width: 120,
+      height: 116,
+    })
+    expect(resizeCrop({ x: 10, y: 10, width: 20, height: 16 }, IMAGE, 'e', -100, 0)).toEqual({
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 16,
+    })
+  })
+
+  it('shifts annotations without clamping and rebases both current and history coordinates', () => {
+    const style = { color: 'blue', strokeWidth: 'thick' } as const
+    const ellipse: EllipseAnnotation = {
+      id: 'e',
+      kind: 'ellipse',
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      style,
+    }
+    expect(shiftAnnotation(ellipse, -100, 30)).toEqual({
+      ...ellipse,
+      x: -90,
+      y: 40,
+    })
+    expect(shiftAnnotation(arrow('a', 10, 20, 30, 40), 5, -5)).toEqual({
+      id: 'a',
+      kind: 'arrow',
+      x1: 15,
+      y1: 15,
+      x2: 35,
+      y2: 35,
+    })
+    expect(
+      shiftAnnotation(
+        {
+          id: 'p',
+          kind: 'pen',
+          points: [
+            { x: 1, y: 2 },
+            { x: 3, y: 4 },
+          ],
+          style,
+        },
+        10,
+        20,
+      ),
+    ).toMatchObject({
+      points: [
+        { x: 11, y: 22 },
+        { x: 13, y: 24 },
+      ],
+      style,
+    })
+    expect(shiftAnnotation(textAnnotation('t', 'hi', 10, 10), 7, 8)).toMatchObject({ x: 17, y: 18 })
+
+    let state = withAnnotations(rect('a'), rect('b', 100))
+    state = annotationReducer(state, { type: 'rebase', dx: -40, dy: 25 })
+    expect(state.annotations).toMatchObject([
+      { id: 'a', x: -30, y: 35 },
+      { id: 'b', x: 60, y: 35 },
+    ])
+    expect(state.past[1]).toMatchObject([{ id: 'a', x: -30, y: 35 }])
+    expect(annotationReducer(state, { type: 'rebase', dx: 0, dy: 0 })).toBe(state)
+    state = annotationReducer(state, { type: 'undo' })
+    expect(state.annotations).toMatchObject([{ id: 'a', x: -30, y: 35 }])
+    state = annotationReducer(state, { type: 'redo' })
+    expect(state.annotations).toMatchObject([
+      { id: 'a', x: -30, y: 35 },
+      { id: 'b', x: 60, y: 35 },
+    ])
   })
 })
 

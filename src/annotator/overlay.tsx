@@ -26,6 +26,11 @@ let activeOverlay: ActiveOverlay | null = null
 export interface OverlayOptions {
   /** Injectable transport for tests. */
   bridge?: AnnotatorBridge
+  /**
+   * Called with the flattened screenshot data URL right after the user pins the
+   * capture (before the overlay closes), so the launcher can show the page card.
+   */
+  onPinned?: (imageDataUrl: string) => void
   /** Called when the App closes itself (Done/Cancel); after the overlay is removed. */
   onClose?: () => void
 }
@@ -134,6 +139,7 @@ export function openAnnotatorOverlay(
         bridge={options.bridge ?? chromeAnnotatorBridge}
         search={`?draftId=${encodeURIComponent(draftId)}`}
         onClose={closeFromApp}
+        onPinned={options.onPinned}
         syncDocumentLang={false}
       />
     </OverlayFrame>,

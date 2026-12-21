@@ -1,9 +1,11 @@
 /**
  * In-page Feishu-style screenshot editor: loads the draft from the background
- * worker, runs the full-screen select → annotate stage, and handles the three
- * actions: Download (local file, overlay stays open), X/Cancel (discard draft,
- * close immediately) and Confirm (flatten once, then concurrently save the MCP
- * batch and copy the image to the clipboard; close when both succeed).
+ * worker, runs the full-screen select → annotate stage, and handles four
+ * actions: Download (local file, overlay stays open), Pin (flatten once, save
+ * the MCP batch only, hand the image to the page's pinned-card callback, close),
+ * X/Cancel (discard draft, close immediately) and Confirm (flatten once, then
+ * concurrently save the MCP batch and copy the image to the clipboard; close
+ * when both succeed).
  *
  * The overlay host unmounts this component through `onClose`; tests mount it
  * directly with an injected bridge/image loader.
@@ -52,6 +54,11 @@ export interface AnnotatorAppProps {
   /** Overrides `window.close()` (tests). */
   onClose?: () => void
   /**
+   * Pin to page: receives the flattened image data URL after the MCP batch is
+   * saved, right before the overlay closes. The launcher shows the page card.
+   */
+  onPinned?: (imageDataUrl: string) => void
+  /**
    * True in the standalone extension page; false when mounted as an in-page
    * overlay, where the page's own `<html lang>` must not be rewritten.
    */
@@ -94,6 +101,7 @@ export function AnnotatorApp({
   loadImage = defaultLoadImage,
   search,
   onClose = closeWindow,
+  onPinned,
   syncDocumentLang = true,
   guardUnload = true,
 }: AnnotatorAppProps) {
@@ -116,6 +124,7 @@ export function AnnotatorApp({
     createAnnotationState,
   )
   const [confirming, setConfirming] = useState(false)
+  const [pinning, setPinning] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [saved, setSaved] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
@@ -239,7 +248,7 @@ export function AnnotatorApp({
   }, [draft, image, imageSize, elements, crop, annotationState])
 
   const handleConfirm = useCallback(async (): Promise<void> => {
-    if (!draft || !image || !draftId || confirming || downloading || saved) return
+    if (!draft || !image || !draftId || confirming || pinning || downloading || saved) return
     setConfirming(true)
     setSaveError(null)
     try {
@@ -274,10 +283,75 @@ export function AnnotatorApp({
       setSaveError(failureDetail(error))
       setConfirming(false)
     }
-  }, [draft, image, draftId, confirming, downloading, saved, flattenCurrent, bridge, onClose])
+  }, [
+    draft,
+    image,
+    draftId,
+    confirming,
+    pinning,
+    downloading,
+    saved,
+    flattenCurrent,
+    bridge,
+    onClose,
+  ])
+
+  /**
+   * Pin to page: flatten once and save the MCP batch only (never the clipboard),
+   * then hand the image to the launcher's card callback and close. A save failure
+   * keeps the editor open with the retryable save error.
+   */
+  const handlePin = useCallback(async (): Promise<void> => {
+    if (!draft || !image || !draftId || confirming || pinning || downloading || saved) return
+    setPinning(true)
+    setSaveError(null)
+    try {
+      const flattened = await flattenCurrent()
+      if (!mountedRef.current) return
+      if (!flattened) {
+        setPinning(false)
+        return
+      }
+      const saveAck = await settleAck(bridge.save(draftId, flattened.save))
+      if (!mountedRef.current) return
+      if (!saveAck.ok) {
+        setSaveError(saveAck.error ? { detail: saveAck.error } : {})
+        setPinning(false)
+        return
+      }
+      setSaved(true)
+      setPinning(false)
+      // The MCP batch is saved: the pin callback must run before the overlay is
+      // removed, then closing follows. A broken callback must not keep the
+      // already-saved editor open.
+      try {
+        onPinned?.(flattened.encoded.dataUrl)
+      } catch {
+        // The batch is saved and the overlay should still close.
+      } finally {
+        onClose()
+      }
+    } catch (error) {
+      if (!mountedRef.current) return
+      setSaveError(failureDetail(error))
+      setPinning(false)
+    }
+  }, [
+    draft,
+    image,
+    draftId,
+    confirming,
+    pinning,
+    downloading,
+    saved,
+    flattenCurrent,
+    bridge,
+    onPinned,
+    onClose,
+  ])
 
   const handleDownload = useCallback(async (): Promise<void> => {
-    if (!draft || !image || confirming || downloading) return
+    if (!draft || !image || confirming || pinning || downloading) return
     setDownloading(true)
     setDownloadError(null)
     try {
@@ -289,11 +363,11 @@ export function AnnotatorApp({
     } finally {
       if (mountedRef.current) setDownloading(false)
     }
-  }, [draft, image, confirming, downloading, flattenCurrent])
+  }, [draft, image, confirming, pinning, downloading, flattenCurrent])
 
   /** X / Esc / load-failure Close: immediate, no browser confirm dialog. */
   const handleCancel = useCallback(async (): Promise<void> => {
-    if (confirming || downloading) return
+    if (confirming || pinning || downloading) return
     if (saved) {
       onClose()
       return
@@ -305,7 +379,7 @@ export function AnnotatorApp({
     } finally {
       onClose()
     }
-  }, [confirming, downloading, saved, draftId, bridge, onClose])
+  }, [confirming, pinning, downloading, saved, draftId, bridge, onClose])
 
   const handleSelectCrop = useCallback((nextCrop: PickedBounds): void => {
     setCrop(nextCrop)
@@ -362,9 +436,11 @@ export function AnnotatorApp({
         dispatch={dispatch}
         onSelectCrop={handleSelectCrop}
         onConfirm={() => void handleConfirm()}
+        onPin={() => void handlePin()}
         onDownload={() => void handleDownload()}
         onCancel={() => void handleCancel()}
         confirming={confirming}
+        pinning={pinning}
         downloading={downloading}
         saved={saved}
       />

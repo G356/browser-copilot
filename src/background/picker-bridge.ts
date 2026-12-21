@@ -148,7 +148,12 @@ export async function handlePickerMessage(
     | { type: 'picker:context'; batch?: unknown; preserveScreenshot?: unknown }
     | { type: 'picker:clear'; batchId?: string }
     | { type: 'picker:getContext' }
-    | { type: 'picker:capture'; batchId?: string; viewport?: { width?: unknown; height?: unknown } }
+    | {
+        type: 'picker:capture'
+        batchId?: string
+        useExistingBatch?: unknown
+        viewport?: { width?: unknown; height?: unknown }
+      }
     | { type: 'annotator.getDraft'; draftId?: string }
     | { type: 'annotator.save'; draftId?: string; save?: PickedScreenshotSave }
     | { type: 'annotator.cancel'; draftId?: string }
@@ -328,7 +333,11 @@ async function openOverlay(
  * different page's pixels next to these marks.
  */
 async function captureAndOpenEditor(
-  msg: { batchId?: string; viewport?: { width?: unknown; height?: unknown } },
+  msg: {
+    batchId?: string
+    useExistingBatch?: unknown
+    viewport?: { width?: unknown; height?: unknown }
+  },
   senderTab?: chrome.tabs.Tab,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!senderTab || typeof senderTab.id !== 'number' || typeof senderTab.windowId !== 'number') {
@@ -367,6 +376,20 @@ async function captureAndOpenEditor(
         ok: false,
         error: 'The marked selection changed while capturing — try the screenshot again.',
       }
+    }
+  } else if (msg.useExistingBatch === true) {
+    // Direct capture from the crosshair: keep the tab's marks (and batch
+    // identity) as long as they belong to the page being captured. A batch
+    // left over from another URL is stale marks, so drop it and capture with
+    // an empty context instead of leaking old selectors into this screenshot.
+    // `getPickedBatch` also wraps a legacy copy-mode selection as `legacy-<tab>`;
+    // that shape cannot be updated by the editor's save, so it is not reusable.
+    const existing = await getPickedBatch(tab.id)
+    if (existing && existing.url === (tab.url ?? '') && !existing.batchId.startsWith('legacy-')) {
+      batch = existing
+    } else {
+      await clearPickedBatch(tab.id)
+      broadcastMarks(tab.id, [])
     }
   } else {
     // A screenshot with no marks is a fresh context: a batch left from an

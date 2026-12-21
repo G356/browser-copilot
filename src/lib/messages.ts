@@ -1465,7 +1465,13 @@ export interface PickerContextMessage {
 /** Picker → worker: capture the source tab and open the editor. */
 export interface PickerCaptureMessage {
   type: 'picker:capture'
-  batchId: string
+  batchId?: string
+  /**
+   * With no `batchId`, reuse the tab's current batch (marks + batch identity)
+   * instead of starting an empty context. Used by the crosshair's direct
+   * Screenshot action, which must carry the marks the user already made.
+   */
+  useExistingBatch?: boolean
   viewport: { width: number; height: number }
 }
 

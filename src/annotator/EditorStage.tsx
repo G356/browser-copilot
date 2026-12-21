@@ -10,9 +10,11 @@
  * boxes, element-note callouts and user annotations are drawn inside the crop
  * with the same renderer the export uses.
  *
- * The crop cannot be resized after release. Crop coordinates stay in image
- * pixels while annotations live in crop-relative pixels, matching `model.ts`
- * and `render.ts`.
+ * After release the frame can still be dragged from empty space in select mode
+ * and resized from eight handles. Crop coordinates stay in image pixels while
+ * annotations live in crop-relative pixels, matching `model.ts` and `render.ts`;
+ * moving the crop origin rebases every annotation (and undo/redo snapshot) so
+ * free annotations stay fixed on the screenshot.
  *
  * @module annotator/EditorStage
  */
@@ -52,7 +54,9 @@ import {
   hitTestAnnotation,
   hitTestElementCallout,
   layoutText,
+  moveCrop,
   nextAnnotationId,
+  resizeCrop,
   textWrapWidth,
   translateAnnotation,
   cropFromDrag,
@@ -62,6 +66,7 @@ import {
   type AnnotationAction,
   type AnnotationColor,
   type AnnotationState,
+  type CropHandle,
   type EditorAnnotation,
   type ElementCallout,
   type ElementOverlay,
@@ -98,9 +103,11 @@ export interface EditorStageProps {
   dispatch: Dispatch<AnnotationAction>
   onSelectCrop: (crop: PickedBounds) => void
   onConfirm: () => void
+  onPin: () => void
   onDownload: () => void
   onCancel: () => void
   confirming: boolean
+  pinning: boolean
   downloading: boolean
   saved: boolean
 }
@@ -136,6 +143,16 @@ interface SelectDrag {
   pointerId: number
 }
 
+interface CropDragState {
+  kind: 'move' | 'resize'
+  handle: CropHandle | null
+  startCrop: PickedBounds
+  startImage: Point
+  /** Last crop applied during this drag; deltas are measured from it. */
+  lastCrop: PickedBounds
+  pointerId: number
+}
+
 /**
  * Keyboard events from inside the overlay's shadow root are retargeted to the
  * host when they reach the window listener, so inspect the composed path to
@@ -157,6 +174,18 @@ function isEditableKeyboardEvent(event: KeyboardEvent): boolean {
   })
 }
 
+const HANDLE_SIZE = 10
+const HANDLE_CURSORS: Record<CropHandle, string> = {
+  n: 'cursor-ns-resize',
+  s: 'cursor-ns-resize',
+  e: 'cursor-ew-resize',
+  w: 'cursor-ew-resize',
+  nw: 'cursor-nwse-resize',
+  se: 'cursor-nwse-resize',
+  ne: 'cursor-nesw-resize',
+  sw: 'cursor-nesw-resize',
+}
+
 const FALLBACK_BADGE: Size = { width: 76, height: 24 }
 const FALLBACK_TOOLBAR_WIDTH = 430
 const FALLBACK_TOOLBAR_HEIGHT = 42
@@ -176,9 +205,11 @@ export function EditorStage({
   dispatch,
   onSelectCrop,
   onConfirm,
+  onPin,
   onDownload,
   onCancel,
   confirming,
+  pinning,
   downloading,
   saved,
 }: EditorStageProps) {
@@ -188,6 +219,7 @@ export function EditorStage({
   const badgeRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const selectDragRef = useRef<SelectDrag | null>(null)
+  const cropDragRef = useRef<CropDragState | null>(null)
   const editSessionRef = useRef(0)
   const cancelBlurRef = useRef(false)
 
@@ -202,7 +234,7 @@ export function EditorStage({
     height: typeof window === 'undefined' ? 800 : window.innerHeight,
   }))
 
-  const busy = confirming || downloading
+  const busy = confirming || pinning || downloading
   const editingDisabled = saved || busy
   const atEditLimit = state.annotations.length >= MAX_SCREENSHOT_EDITS
   const imageSize = useMemo<Size>(() => ({ width: image.width, height: image.height }), [image])
@@ -467,7 +499,7 @@ export function EditorStage({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (isEditableKeyboardEvent(event)) return
-      if (confirming || downloading) return
+      if (confirming || pinning || downloading) return
       if (saved) {
         if (event.key === 'Escape') {
           event.preventDefault()
@@ -487,6 +519,20 @@ export function EditorStage({
           dragRef.current = null
           setDraftShape(null)
           setMovePreview(null)
+          return
+        }
+        if (cropDragRef.current) {
+          // Cancel a live frame drag/resize: restore the crop it started from and
+          // undo any rebase applied during the drag.
+          event.preventDefault()
+          const drag = cropDragRef.current
+          cropDragRef.current = null
+          const rebaseDx = drag.lastCrop.x - drag.startCrop.x
+          const rebaseDy = drag.lastCrop.y - drag.startCrop.y
+          if (rebaseDx !== 0 || rebaseDy !== 0) {
+            dispatch({ type: 'rebase', dx: rebaseDx, dy: rebaseDy })
+          }
+          onSelectCrop(drag.startCrop)
           return
         }
         if (state.selectedId) {
@@ -536,6 +582,7 @@ export function EditorStage({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [
     confirming,
+    pinning,
     downloading,
     saved,
     dispatch,
@@ -544,20 +591,22 @@ export function EditorStage({
     canvasSize,
     getMeasurer,
     beginEditingText,
+    onSelectCrop,
     onCancel,
   ])
 
   // --- Pointer mapping -------------------------------------------------------
-  const selectionImagePoint = (
-    event: { clientX: number; clientY: number },
-    canvas: HTMLCanvasElement,
-  ): Point => canvasPointFromClient(canvas, imageSize, event.clientX, event.clientY)
+  const imagePointFromEvent = (event: { clientX: number; clientY: number }): Point => {
+    const canvas = canvasRef.current
+    if (!canvas) return { x: 0, y: 0 }
+    return canvasPointFromClient(canvas, imageSize, event.clientX, event.clientY)
+  }
 
-  const cropPointFromEvent = (
-    event: { clientX: number; clientY: number },
-    canvas: HTMLCanvasElement,
-  ): { point: Point; inside: boolean } => {
-    const imagePoint = canvasPointFromClient(canvas, imageSize, event.clientX, event.clientY)
+  const cropPointFromEvent = (event: {
+    clientX: number
+    clientY: number
+  }): { point: Point; inside: boolean } => {
+    const imagePoint = imagePointFromEvent(event)
     const rawX = imagePoint.x - crop.x
     const rawY = imagePoint.y - crop.y
     const inside =
@@ -568,13 +617,74 @@ export function EditorStage({
     }
   }
 
+  // --- Crop frame drag/resize ------------------------------------------------
+  /**
+   * Applies a frame change live. Whenever the crop origin moves, annotations
+   * (and their undo/redo snapshots) are rebased by the opposite delta so they
+   * stay fixed on the screenshot. Frame changes never enter the undo stack.
+   */
+  const updateCropDrag = (next: PickedBounds): void => {
+    const drag = cropDragRef.current
+    if (!drag) return
+    const previous = drag.lastCrop
+    if (
+      next.x === previous.x &&
+      next.y === previous.y &&
+      next.width === previous.width &&
+      next.height === previous.height
+    ) {
+      return
+    }
+    const rebaseDx = previous.x - next.x
+    const rebaseDy = previous.y - next.y
+    if (rebaseDx !== 0 || rebaseDy !== 0) {
+      dispatch({ type: 'rebase', dx: rebaseDx, dy: rebaseDy })
+    }
+    drag.lastCrop = next
+    onSelectCrop(next)
+  }
+
+  const beginCropDrag = (
+    event: { clientX: number; clientY: number; pointerId: number },
+    kind: 'move' | 'resize',
+    handle: CropHandle | null,
+  ): void => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    cropDragRef.current = {
+      kind,
+      handle,
+      startCrop: { ...crop },
+      startImage: imagePointFromEvent(event),
+      lastCrop: { ...crop },
+      pointerId: event.pointerId,
+    }
+    capturePointer(canvas, event.pointerId)
+  }
+
+  const handleCropHandlePointerDown = (
+    event: ReactPointerEvent<HTMLElement>,
+    handle: CropHandle,
+  ): void => {
+    if (event.button !== 0 || phase !== 'annotate' || editingDisabled) return
+    if (editing) {
+      // Commit an open text edit first; the next drag resizes the frame.
+      commitEditing()
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    beginCropDrag(event, 'resize', handle)
+  }
+
   // --- Pointer handlers ------------------------------------------------------
   const handlePointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
     if (event.button !== 0) return
-    const canvas = event.currentTarget
+    const canvas = canvasRef.current
+    if (!canvas) return
     if (phase === 'select') {
       selectDragRef.current = {
-        start: selectionImagePoint(event, canvas),
+        start: imagePointFromEvent(event),
         startClientX: event.clientX,
         startClientY: event.clientY,
         pointerId: event.pointerId,
@@ -589,7 +699,7 @@ export function EditorStage({
       commitEditing()
       return
     }
-    const { point, inside } = cropPointFromEvent(event, canvas)
+    const { point, inside } = cropPointFromEvent(event)
     const measure = getMeasurer()
     if (state.tool === 'select') {
       if (!inside) {
@@ -599,6 +709,9 @@ export function EditorStage({
       const hit = hitTestAnnotation(state.annotations, point, { canvas: canvasSize, measure })
       if (!hit) {
         dispatch({ type: 'select', id: null })
+        // Empty space inside the selection: select mode drags the whole frame.
+        // A plain click never moves it because no pointermove applies a change.
+        beginCropDrag(event, 'move', null)
         return
       }
       dispatch({ type: 'select', id: hit.id })
@@ -632,8 +745,21 @@ export function EditorStage({
     capturePointer(canvas, event.pointerId)
   }
 
-  const handlePointerMove = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    const canvas = event.currentTarget
+  const handlePointerMove = (event: ReactPointerEvent<HTMLElement>): void => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const cropDrag = cropDragRef.current
+    if (cropDrag) {
+      const point = imagePointFromEvent(event)
+      const dx = point.x - cropDrag.startImage.x
+      const dy = point.y - cropDrag.startImage.y
+      if (cropDrag.kind === 'move') {
+        updateCropDrag(moveCrop(cropDrag.startCrop, imageSize, dx, dy))
+      } else if (cropDrag.handle) {
+        updateCropDrag(resizeCrop(cropDrag.startCrop, imageSize, cropDrag.handle, dx, dy))
+      }
+      return
+    }
     if (phase === 'select') {
       const drag = selectDragRef.current
       if (!drag) return
@@ -642,12 +768,12 @@ export function EditorStage({
         event.clientY - drag.startClientY,
       )
       if (clientDistance < DRAG_THRESHOLD_PX) return
-      setLiveRect(cropFromDrag(drag.start, selectionImagePoint(event, canvas), imageSize))
+      setLiveRect(cropFromDrag(drag.start, imagePointFromEvent(event), imageSize))
       return
     }
     const drag = dragRef.current
     if (!drag) return
-    const point = cropPointFromEvent(event, canvas).point
+    const point = cropPointFromEvent(event).point
     if (drag.kind === 'move') {
       const dx = point.x - drag.start.x
       const dy = point.y - drag.start.y
@@ -666,13 +792,19 @@ export function EditorStage({
     )
   }
 
-  const handlePointerUp = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    const canvas = event.currentTarget
+  const handlePointerUp = (event: ReactPointerEvent<HTMLElement>): void => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    releasePointer(canvas, event.pointerId)
+    if (cropDragRef.current) {
+      // Crop updates were applied live; finishing only drops the drag state.
+      cropDragRef.current = null
+      return
+    }
     const selectDrag = selectDragRef.current
     if (selectDrag) {
       selectDragRef.current = null
-      releasePointer(canvas, event.pointerId)
-      const finalPoint = selectionImagePoint(event, canvas)
+      const finalPoint = imagePointFromEvent(event)
       const clientDistance = Math.hypot(
         event.clientX - selectDrag.startClientX,
         event.clientY - selectDrag.startClientY,
@@ -689,7 +821,6 @@ export function EditorStage({
     const drag = dragRef.current
     if (!drag) return
     dragRef.current = null
-    releasePointer(canvas, event.pointerId)
     if (drag.kind === 'move') {
       setMovePreview(null)
       if (drag.preview && JSON.stringify(drag.preview) !== JSON.stringify(drag.original)) {
@@ -698,7 +829,7 @@ export function EditorStage({
       return
     }
     setDraftShape(null)
-    const point = cropPointFromEvent(event, canvas).point
+    const point = cropPointFromEvent(event).point
     let annotation: EditorAnnotation | null = null
     if (drag.tool === 'arrow') {
       annotation = createArrow(nextAnnotationId(), drag.start, point, canvasSize, shapeStyle)
@@ -714,10 +845,12 @@ export function EditorStage({
     if (annotation) dispatch({ type: 'add', annotation })
   }
 
-  const handlePointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
-    releasePointer(event.currentTarget, event.pointerId)
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLElement>): void => {
+    const canvas = canvasRef.current
+    if (canvas) releasePointer(canvas, event.pointerId)
     selectDragRef.current = null
     dragRef.current = null
+    cropDragRef.current = null
     setLiveRect(null)
     setDraftShape(null)
     setMovePreview(null)
@@ -732,7 +865,7 @@ export function EditorStage({
 
   const handleDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>): void => {
     if (phase !== 'annotate' || editingDisabled || editing) return
-    const { point, inside } = cropPointFromEvent(event, event.currentTarget)
+    const { point, inside } = cropPointFromEvent(event)
     if (!inside) return
     const measure = getMeasurer()
     const hit = hitTestAnnotation(state.annotations, point, { canvas: canvasSize, measure })
@@ -791,6 +924,45 @@ export function EditorStage({
     ? Math.min(Math.max(160, editingOuterWidth), Math.max(160, crop.width - editing.x)) * fit.scale
     : 0
   const editingRows = editing ? Math.min(10, Math.max(1, editing.text.split('\n').length)) : 1
+
+  const handleInset = HANDLE_SIZE / 2
+  const cropHandles: { handle: CropHandle; left: number; top: number }[] = []
+  if (phase === 'annotate' && !editingDisabled) {
+    // Keep the handles fully on-screen even when the crop touches a viewport edge
+    // (e.g. the full-page selection), so every handle stays grabbable.
+    const left = clamp(
+      cropDisplay.left,
+      handleInset,
+      Math.max(handleInset, viewport.width - handleInset),
+    )
+    const right = clamp(
+      cropDisplay.left + cropDisplay.width,
+      handleInset,
+      Math.max(handleInset, viewport.width - handleInset),
+    )
+    const top = clamp(
+      cropDisplay.top,
+      handleInset,
+      Math.max(handleInset, viewport.height - handleInset),
+    )
+    const bottom = clamp(
+      cropDisplay.top + cropDisplay.height,
+      handleInset,
+      Math.max(handleInset, viewport.height - handleInset),
+    )
+    const midX = (left + right) / 2
+    const midY = (top + bottom) / 2
+    cropHandles.push(
+      { handle: 'nw', left, top },
+      { handle: 'n', left: midX, top },
+      { handle: 'ne', left: right, top },
+      { handle: 'e', left: right, top: midY },
+      { handle: 'se', left: right, top: bottom },
+      { handle: 's', left: midX, top: bottom },
+      { handle: 'sw', left, top: bottom },
+      { handle: 'w', left, top: midY },
+    )
+  }
 
   const cursorClass =
     phase === 'select'
@@ -873,8 +1045,10 @@ export function EditorStage({
             textColor={textColor}
             onTextColorChange={setTextColor}
             confirming={confirming}
+            pinning={pinning}
             downloading={downloading}
             saved={saved}
+            onPin={onPin}
             onDownload={onDownload}
             onCancel={onCancel}
             onConfirm={onConfirm}
@@ -892,6 +1066,26 @@ export function EditorStage({
           </div>
         </div>
       ) : null}
+
+      {cropHandles.map(({ handle, left, top }) => (
+        <div
+          key={handle}
+          data-crop-handle={handle}
+          aria-hidden="true"
+          onPointerDown={(event) => handleCropHandlePointerDown(event, handle)}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
+          className={`absolute z-30 touch-none rounded-[2px] border-2 border-accent bg-panel shadow-sm ${HANDLE_CURSORS[handle]}`}
+          style={{
+            left,
+            top,
+            width: HANDLE_SIZE,
+            height: HANDLE_SIZE,
+            transform: 'translate(-50%, -50%)',
+          }}
+        />
+      ))}
 
       {editing ? (
         <textarea

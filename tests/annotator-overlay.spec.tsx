@@ -9,11 +9,29 @@ import { act } from 'react'
 vi.mock('../src/annotator/App', async () => {
   const React = await import('react')
   return {
-    AnnotatorApp: (props: { onClose?: () => void }) =>
+    AnnotatorApp: (props: { onClose?: () => void; onPinned?: (imageDataUrl: string) => void }) =>
       React.createElement(
-        'button',
-        { type: 'button', 'data-testid': 'close-overlay', onClick: props.onClose },
-        'close-overlay',
+        React.Fragment,
+        null,
+        React.createElement(
+          'button',
+          { type: 'button', 'data-testid': 'close-overlay', onClick: props.onClose },
+          'close-overlay',
+        ),
+        React.createElement(
+          'button',
+          {
+            type: 'button',
+            'data-testid': 'pin-overlay',
+            onClick: () => props.onPinned?.('data:image/png;base64,AAAA'),
+          },
+          'pin-overlay',
+        ),
+        React.createElement(
+          'span',
+          { 'data-testid': 'pin-wiring' },
+          props.onPinned ? 'wired' : 'missing',
+        ),
       ),
   }
 })
@@ -86,6 +104,22 @@ describe('in-page annotator overlay', () => {
     expect(document.documentElement.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('')
     expect(document.activeElement).toBe(pageButton)
+  })
+
+  it('forwards the pin callback to the app so the launcher can show the card', async () => {
+    const onPinned = vi.fn()
+    await act(async () => {
+      openAnnotatorOverlay('draft-1', '', { onPinned })
+    })
+    const shadow = host()!.shadowRoot!
+    expect(shadow.querySelector('[data-testid="pin-wiring"]')?.textContent).toBe('wired')
+    const pinButton = shadow.querySelector<HTMLButtonElement>('[data-testid="pin-overlay"]')
+    await act(async () => {
+      pinButton!.click()
+    })
+    expect(onPinned).toHaveBeenCalledWith('data:image/png;base64,AAAA')
+    // The overlay stays mounted: the App closes itself after the pin callback.
+    expect(host()).not.toBeNull()
   })
 
   it('restores the scroll state recorded by a stale overlay host', async () => {

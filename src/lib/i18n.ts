@@ -1415,6 +1415,8 @@ export interface Messages {
   annotatorToolEllipse: string
   annotatorToolPen: string
   annotatorUndo: string
+  annotatorPin: string
+  annotatorPinning: string
   annotatorShowBoxes: string
   annotatorHideBoxes: string
   annotatorCanvasLabel: string
@@ -1434,6 +1436,14 @@ export interface Messages {
   annotatorColorWhite: string
   elementPickerMarksAddNote: string
   elementPickerMarksEditNote: string
+  elementPickerHoverMark: string
+  elementPickerHoverScreenshot: string
+  elementPickerHoverGroup: string
+  elementPickerCaptureFailed: string
+  elementPickerPinnedLabel: string
+  elementPickerPinnedClose: string
+  elementPickerPinnedExpand: string
+  elementPickerPinnedPreviewClose: string
 
   // Settings · history retention
   settingsHistoryRetentionTitle: string
@@ -3232,6 +3242,8 @@ const en: Messages = {
   annotatorToolEllipse: 'Ellipse',
   annotatorToolPen: 'Pen',
   annotatorUndo: 'Undo',
+  annotatorPin: 'Pin to page',
+  annotatorPinning: 'Pinning…',
   annotatorShowBoxes: 'Show selected-element boxes',
   annotatorHideBoxes: 'Hide selected-element boxes',
   annotatorCanvasLabel: 'Screenshot selection and annotation canvas',
@@ -3251,6 +3263,14 @@ const en: Messages = {
   annotatorColorWhite: 'White',
   elementPickerMarksAddNote: 'Add note',
   elementPickerMarksEditNote: 'Edit note',
+  elementPickerHoverMark: 'Mark',
+  elementPickerHoverScreenshot: 'Screenshot',
+  elementPickerHoverGroup: 'Mark or screenshot',
+  elementPickerCaptureFailed: 'Could not capture the page. Reload this page and try again.',
+  elementPickerPinnedLabel: 'Pinned screenshot',
+  elementPickerPinnedClose: 'Close pinned screenshot',
+  elementPickerPinnedExpand: 'Enlarge pinned screenshot',
+  elementPickerPinnedPreviewClose: 'Close screenshot preview',
 
   settingsHistoryRetentionTitle: 'History retention',
   settingsHistoryRetentionHint:
@@ -4991,6 +5011,8 @@ const zhCN: Messages = {
   annotatorToolEllipse: '椭圆',
   annotatorToolPen: '画笔',
   annotatorUndo: '撤销',
+  annotatorPin: '固定到页面',
+  annotatorPinning: '固定中…',
   annotatorShowBoxes: '显示选中元素框',
   annotatorHideBoxes: '隐藏选中元素框',
   annotatorCanvasLabel: '截图框选与标注画布',
@@ -5010,6 +5032,14 @@ const zhCN: Messages = {
   annotatorColorWhite: '白色',
   elementPickerMarksAddNote: '加批注',
   elementPickerMarksEditNote: '编辑批注',
+  elementPickerHoverMark: '标记',
+  elementPickerHoverScreenshot: '截图',
+  elementPickerHoverGroup: '标记或截图',
+  elementPickerCaptureFailed: '截图失败，请刷新当前页面后重试。',
+  elementPickerPinnedLabel: '已固定的截图',
+  elementPickerPinnedClose: '关闭固定截图',
+  elementPickerPinnedExpand: '放大固定截图',
+  elementPickerPinnedPreviewClose: '关闭截图预览',
 
   settingsHistoryRetentionTitle: '历史记录保留上限',
   settingsHistoryRetentionHint:

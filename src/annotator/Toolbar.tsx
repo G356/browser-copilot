@@ -19,6 +19,7 @@ import {
   EyeOff,
   LoaderCircle,
   Pencil,
+  Pin,
   Square,
   Type,
   Undo2,
@@ -64,8 +65,10 @@ export interface ToolbarProps {
   textColor: AnnotationColor
   onTextColorChange: (color: AnnotationColor) => void
   confirming: boolean
+  pinning: boolean
   downloading: boolean
   saved: boolean
+  onPin: () => void
   onDownload: () => void
   onCancel: () => void
   onConfirm: () => void
@@ -158,13 +161,15 @@ export function Toolbar({
   textColor,
   onTextColorChange,
   confirming,
+  pinning,
   downloading,
   saved,
+  onPin,
   onDownload,
   onCancel,
   onConfirm,
 }: ToolbarProps) {
-  const busy = confirming || downloading
+  const busy = confirming || pinning || downloading
   const isShapeTool = tool === 'rect' || tool === 'ellipse' || tool === 'arrow' || tool === 'pen'
   const isStyleTool = isShapeTool || tool === 'text'
   const tools: { tool: DrawingTool; icon: ReactNode; label: string }[] = [
@@ -197,6 +202,7 @@ export function Toolbar({
   const boxesLabel = boxesShown ? t.annotatorHideBoxes : t.annotatorShowBoxes
   const cancelLabel = saved ? t.annotatorClose : t.annotatorCancel
   const confirmLabel = confirming ? t.annotatorSaving : t.annotatorConfirm
+  const pinLabel = pinning ? t.annotatorPinning : t.annotatorPin
 
   return (
     <>
@@ -234,6 +240,13 @@ export function Toolbar({
           )}
         </IconButton>
         <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
+        <IconButton label={pinLabel} disabled={editingDisabled} onClick={onPin}>
+          {pinning ? (
+            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Pin className="h-4 w-4" aria-hidden="true" />
+          )}
+        </IconButton>
         <IconButton label={t.annotatorDownload} disabled={busy} onClick={onDownload}>
           <Download className="h-4 w-4" aria-hidden="true" />
         </IconButton>

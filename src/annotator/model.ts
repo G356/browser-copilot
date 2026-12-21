@@ -28,8 +28,8 @@ import {
   normalizeAnnotation,
 } from '../lib/picked-context'
 
-/** Minimum crop edge in image pixels (unless the whole image is smaller). */
-const MIN_CROP_SIZE = 32
+/** Minimum crop edge in image pixels (unless the whole image or current crop is smaller). */
+export const MIN_CROP_SIZE = 32
 /** Minimum drag distance for an arrow/rectangle to count as a shape. */
 const MIN_SHAPE_SIZE = 6
 /** Annotation text geometry, in logical crop pixels; shared by preview and export. */
@@ -244,6 +244,59 @@ export function cropFromDrag(start: Point, end: Point, image: Size): PickedBound
   const top = Math.round(clamp(Math.min(start.y, end.y), 0, image.height))
   const right = Math.round(clamp(Math.max(start.x, end.x), 0, image.width))
   const bottom = Math.round(clamp(Math.max(start.y, end.y), 0, image.height))
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+export type CropHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
+
+/**
+ * Moves an existing selection frame inside the image, preserving its size.
+ * Deltas are image pixels; the result is rounded and clamped so the frame can
+ * never leave the screenshot.
+ */
+export function moveCrop(start: PickedBounds, image: Size, dx: number, dy: number): PickedBounds {
+  const width = Math.min(image.width, Math.max(1, Math.round(start.width)))
+  const height = Math.min(image.height, Math.max(1, Math.round(start.height)))
+  const left = clamp(Math.round(start.x + dx), 0, Math.max(0, image.width - width))
+  const top = clamp(Math.round(start.y + dy), 0, Math.max(0, image.height - height))
+  return { x: left, y: top, width, height }
+}
+
+/**
+ * Resizes a selection from one of its eight handles. The opposite edge stays
+ * put. Edges are clamped to the image and the frame never shrinks below the
+ * usual 32px minimum, unless the selection already started smaller than that.
+ */
+export function resizeCrop(
+  start: PickedBounds,
+  image: Size,
+  handle: CropHandle,
+  dx: number,
+  dy: number,
+): PickedBounds {
+  const startLeft = clamp(Math.round(start.x), 0, image.width)
+  const startTop = clamp(Math.round(start.y), 0, image.height)
+  const startRight = clamp(Math.round(start.x + start.width), startLeft, image.width)
+  const startBottom = clamp(Math.round(start.y + start.height), startTop, image.height)
+  const minWidth = Math.min(MIN_CROP_SIZE, Math.max(1, startRight - startLeft), image.width)
+  const minHeight = Math.min(MIN_CROP_SIZE, Math.max(1, startBottom - startTop), image.height)
+
+  let left = startLeft
+  let top = startTop
+  let right = startRight
+  let bottom = startBottom
+  if (handle === 'w' || handle === 'nw' || handle === 'sw') {
+    left = clamp(Math.round(startLeft + dx), 0, startRight - minWidth)
+  }
+  if (handle === 'e' || handle === 'ne' || handle === 'se') {
+    right = clamp(Math.round(startRight + dx), startLeft + minWidth, image.width)
+  }
+  if (handle === 'n' || handle === 'nw' || handle === 'ne') {
+    top = clamp(Math.round(startTop + dy), 0, startBottom - minHeight)
+  }
+  if (handle === 's' || handle === 'sw' || handle === 'se') {
+    bottom = clamp(Math.round(startBottom + dy), startTop + minHeight, image.height)
+  }
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
@@ -667,6 +720,35 @@ export function clampTextPosition(
 }
 
 /** Keeps the whole shape inside the canvas while translating it. */
+/** Shifts an annotation without clamping; used when the crop frame moves so annotations stay image-fixed. */
+export function shiftAnnotation(
+  annotation: EditorAnnotation,
+  dx: number,
+  dy: number,
+): EditorAnnotation {
+  if (dx === 0 && dy === 0) return annotation
+  switch (annotation.kind) {
+    case 'text':
+      return { ...annotation, x: annotation.x + dx, y: annotation.y + dy }
+    case 'arrow':
+      return {
+        ...annotation,
+        x1: annotation.x1 + dx,
+        y1: annotation.y1 + dy,
+        x2: annotation.x2 + dx,
+        y2: annotation.y2 + dy,
+      }
+    case 'rect':
+    case 'ellipse':
+      return { ...annotation, x: annotation.x + dx, y: annotation.y + dy }
+    case 'pen':
+      return {
+        ...annotation,
+        points: annotation.points.map((point) => ({ x: point.x + dx, y: point.y + dy })),
+      }
+  }
+}
+
 export function translateAnnotation(
   annotation: EditorAnnotation,
   dx: number,
@@ -887,6 +969,7 @@ export type AnnotationAction =
   | { type: 'select'; id: string | null }
   | { type: 'setTool'; tool: AnnotationTool }
   | { type: 'toggleBoxes' }
+  | { type: 'rebase'; dx: number; dy: number }
   | { type: 'undo' }
   | { type: 'redo' }
 
@@ -938,6 +1021,17 @@ export function annotationReducer(
       return state.tool === action.tool ? state : { ...state, tool: action.tool }
     case 'toggleBoxes':
       return { ...state, boxesShown: !state.boxesShown }
+    case 'rebase': {
+      if (action.dx === 0 && action.dy === 0) return state
+      const rebase = (list: EditorAnnotation[]): EditorAnnotation[] =>
+        list.map((annotation) => shiftAnnotation(annotation, action.dx, action.dy))
+      return {
+        ...state,
+        annotations: rebase(state.annotations),
+        past: state.past.map(rebase),
+        future: state.future.map(rebase),
+      }
+    }
     case 'undo': {
       const previous = state.past[state.past.length - 1]
       if (!previous) return state

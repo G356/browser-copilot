@@ -22,6 +22,7 @@ import { messagesFor } from '../src/lib/i18n'
 import { AnnotatorApp } from '../src/annotator/App'
 import type { AnnotatorAck, AnnotatorBridge, AnnotatorDraftResult } from '../src/annotator/bridge'
 import type { ImageLoader } from '../src/annotator/image'
+import type { CropHandle } from '../src/annotator/model'
 import {
   DRAG_THRESHOLD_PX,
   cropDisplayRect,
@@ -258,6 +259,7 @@ interface Harness {
   cancel: ReturnType<typeof vi.fn>
   copyImage: ReturnType<typeof vi.fn>
   onClose: ReturnType<typeof vi.fn>
+  onPinned: ReturnType<typeof vi.fn>
   container: HTMLDivElement
   root: Root
 }
@@ -294,6 +296,7 @@ async function mount(options: MountOptions = {}): Promise<Harness> {
   const copyImage = vi.fn(async (): Promise<AnnotatorAck> => options.copyResult ?? { ok: true })
   const bridge: AnnotatorBridge = { getDraft, save, cancel, copyImage }
   const onClose = vi.fn()
+  const onPinned = vi.fn((_dataUrl: string) => {})
   const host = document.createElement('div')
   document.body.appendChild(host)
   let container: HTMLDivElement
@@ -313,13 +316,14 @@ async function mount(options: MountOptions = {}): Promise<Harness> {
         loadImage: fakeLoadImage,
         search: options.search ?? '?draftId=draft-1',
         onClose,
+        onPinned,
         syncDocumentLang: options.syncDocumentLang,
         guardUnload: options.guardUnload,
       }),
     )
   })
   await flushAsync()
-  return { bridge, getDraft, save, cancel, copyImage, onClose, container, root }
+  return { bridge, getDraft, save, cancel, copyImage, onClose, onPinned, container, root }
 }
 
 function buttonByLabel(container: HTMLElement, label: string): HTMLButtonElement {
@@ -354,6 +358,16 @@ function mainCanvas(container: HTMLElement): HTMLCanvasElement {
 
 function inlineTextEditor(container: HTMLElement): HTMLTextAreaElement | null {
   return container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Text"]')
+}
+
+function cropHandles(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>('[data-crop-handle]')]
+}
+
+function cropHandle(container: HTMLElement, handle: CropHandle): HTMLElement {
+  const element = container.querySelector<HTMLElement>(`[data-crop-handle="${handle}"]`)
+  if (!element) throw new Error(`No crop handle "${handle}"`)
+  return element
 }
 
 async function click(element: HTMLElement): Promise<void> {
@@ -400,6 +414,31 @@ async function clickCanvas(canvas: HTMLCanvasElement, x: number, y: number): Pro
   await act(async () => {
     firePointer(canvas, 'pointerdown', x, y)
     firePointer(canvas, 'pointerup', x, y)
+  })
+}
+
+/** Press a crop handle, then move/release on the canvas (the pointer is captured there). */
+async function dragHandle(
+  harness: Harness,
+  handle: CropHandle,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  const element = cropHandle(harness.container, handle)
+  const canvas = mainCanvas(harness.container)
+  await act(async () => {
+    element.dispatchEvent(
+      new MouseEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        clientX: from.x,
+        clientY: from.y,
+        button: 0,
+        buttons: 1,
+      }),
+    )
+    firePointer(canvas, 'pointermove', to.x, to.y)
+    firePointer(canvas, 'pointerup', to.x, to.y)
   })
 }
 
@@ -1068,6 +1107,8 @@ describe('confirm action', () => {
     expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(true)
     expect(buttonByLabel(harness.container, t.annotatorUndo).disabled).toBe(true)
     expect(buttonByLabel(harness.container, t.annotatorDownload).disabled).toBe(false)
+    expect(buttonByLabel(harness.container, t.annotatorPin).disabled).toBe(true)
+    expect(cropHandles(harness.container)).toHaveLength(0)
     // Clicking the disabled confirm must not call save again.
     await click(buttonByLabel(harness.container, t.annotatorConfirm))
     await flushAsync()
@@ -1375,5 +1416,387 @@ describe('confirm edge cases', () => {
     await flushAsync()
     expect(harness.cancel).not.toHaveBeenCalled()
     expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+// --- Crop frame: move + 8 resize handles ------------------------------------
+
+describe('crop frame move and resize', () => {
+  it('shows eight handles and moves the frame while annotations stay image-fixed', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    expect(cropHandles(harness.container)).toHaveLength(8)
+    expect(
+      cropHandles(harness.container)
+        .map((el) => el.getAttribute('data-crop-handle'))
+        .sort(),
+    ).toEqual(['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w'])
+
+    const canvas = mainCanvas(harness.container)
+    // Rect annotation at image (220,200)-(280,240) → crop-relative (120,100)-(180,140).
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 220, y: 200 }, { x: 280, y: 240 })
+    await clickTool(harness, t.annotatorToolRect) // back to select/move
+
+    // Drag empty space inside the selection: image (140,140) → (190,170) = +50,+30.
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 140, y: 140 }, { x: 190, y: 170 })
+    // New crop is (150,130,200,150); the annotation must stay at image
+    // (220,200)-(280,240), i.e. crop-relative (70,70)-(130,110).
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 70 && rect[1] === 70 && rect[2] === 60 && rect[3] === 40,
+      ),
+    ).toBe(true)
+    expect(harness.container.textContent).toContain('200 × 150')
+
+    // Undo/redo history was rebased too: undo removes the rect, redo brings it
+    // back at the shifted coordinates.
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', ctrlKey: true })
+    })
+    fakeCanvas.rects.length = 0
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', ctrlKey: true, shiftKey: true })
+    })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 70 && rect[1] === 70 && rect[2] === 60 && rect[3] === 40,
+      ),
+    ).toBe(true)
+
+    await confirmClick(harness)
+    const save = lastSave(harness)
+    expect(save.screenshot.crop).toEqual({ x: 150, y: 130, width: 200, height: 150 })
+    expect(save.screenshot.visibleLabels).toEqual([1])
+  })
+
+  it('recomputes intersecting element labels after a move and clamps at image edges', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    // Move +200,+100 → crop (300,200,200,150); element 2 (400,200,200,150) now intersects.
+    await dragOn(canvas, { x: 200, y: 200 }, { x: 400, y: 300 })
+    await confirmClick(harness)
+    let save = lastSave(harness)
+    expect(save.screenshot.crop).toEqual({ x: 300, y: 200, width: 200, height: 150 })
+    expect(save.screenshot.visibleLabels).toEqual([2])
+
+    // Clamp at the image edge: a huge drag stops at x=600, y=450.
+    const clamped = await mount()
+    await selectArea(clamped, { x: 100, y: 100 }, { x: 300, y: 250 })
+    await dragOn(mainCanvas(clamped.container), { x: 200, y: 200 }, { x: 2200, y: 2200 })
+    await confirmClick(clamped)
+    save = lastSave(clamped)
+    expect(save.screenshot.crop).toEqual({ x: 600, y: 450, width: 200, height: 150 })
+    expect(save.screenshot.visibleLabels).toEqual([])
+  })
+
+  it('moves annotations instead of the frame when the drag starts on one, and a plain click still deselects', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 120, y: 120 }, { x: 200, y: 170 })
+    await clickTool(harness, t.annotatorToolRect)
+
+    // Plain click on empty space inside the selection: deselect, no frame move.
+    fakeCanvas.rects.length = 0
+    await clickCanvas(canvas, 260, 220)
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 20 && rect[1] === 20 && rect[2] === 80 && rect[3] === 50,
+      ),
+    ).toBe(true)
+
+    // Dragging from inside the rectangle moves the annotation only (+20,+20).
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 160, y: 140 }, { x: 180, y: 160 })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 40 && rect[1] === 40 && rect[2] === 80 && rect[3] === 50,
+      ),
+    ).toBe(true)
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
+  })
+
+  it('resizes from a handle even while a drawing tool is active and enforces the 32px minimum', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    // Drawing tool active: handles still drag (they sit above the canvas).
+    await clickTool(harness, t.annotatorToolEllipse)
+    expect(cropHandles(harness.container)).toHaveLength(8)
+
+    // East handle +50 → width 250.
+    await dragHandle(harness, 'e', { x: 300, y: 175 }, { x: 350, y: 175 })
+    expect(harness.container.textContent).toContain('250 × 150')
+
+    // West handle dragged past the east edge: left clamps to right - 32.
+    await dragHandle(harness, 'w', { x: 100, y: 175 }, { x: 700, y: 175 })
+    expect(harness.container.textContent).toContain('32 × 150')
+
+    await confirmClick(harness)
+    const save = lastSave(harness)
+    expect(save.screenshot.crop).toEqual({ x: 318, y: 100, width: 32, height: 150 })
+  })
+
+  it('rebases annotations when resizing from the west edge (origin changes)', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 120, y: 120 }, { x: 200, y: 170 })
+    await clickTool(harness, t.annotatorToolRect)
+
+    fakeCanvas.rects.length = 0
+    // West handle -30: crop x 100 → 70, width 200 → 230; annotation shifts +30 → x=50.
+    await dragHandle(harness, 'w', { x: 100, y: 175 }, { x: 70, y: 175 })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 50 && rect[1] === 20 && rect[2] === 80 && rect[3] === 50,
+      ),
+    ).toBe(true)
+    await confirmClick(harness)
+    const save = lastSave(harness)
+    expect(save.screenshot.crop).toEqual({ x: 70, y: 100, width: 230, height: 150 })
+    expect(save.screenshot.visibleLabels).toEqual([1])
+  })
+
+  it('commits an open text edit before a handle drag can start', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 150, 150)
+    })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Note')
+    // First press on a handle only commits the text; frame stays put.
+    await act(async () => {
+      cropHandle(harness.container, 'e').dispatchEvent(
+        new MouseEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 300,
+          clientY: 175,
+          button: 0,
+          buttons: 1,
+        }),
+      )
+    })
+    expect(inlineTextEditor(harness.container)).toBeNull()
+    expect(harness.container.textContent).toContain('200 × 150')
+    // The next drag resizes.
+    await dragHandle(harness, 'e', { x: 300, y: 175 }, { x: 350, y: 175 })
+    expect(harness.container.textContent).toContain('250 × 150')
+    await confirmClick(harness)
+    const save = lastSave(harness)
+    expect(save.screenshot.texts).toEqual(['Note'])
+    expect(save.screenshot.crop).toEqual({ x: 100, y: 100, width: 250, height: 150 })
+  })
+
+  it('cancels a live frame drag on Escape and restores the crop and rebased annotations', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 220, y: 200 }, { x: 280, y: 240 }) // crop-relative (120,100)-(180,140)
+    await clickTool(harness, t.annotatorToolRect) // back to select/move
+
+    // Start dragging the west handle -30: crop x 100 → 70, annotation shifts to 150.
+    await act(async () => {
+      cropHandle(harness.container, 'w').dispatchEvent(
+        new MouseEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 100,
+          clientY: 175,
+          button: 0,
+          buttons: 1,
+        }),
+      )
+      firePointer(canvas, 'pointermove', 70, 175)
+    })
+    expect(harness.container.textContent).toContain('230 × 150')
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 150 && rect[1] === 100 && rect[2] === 60 && rect[3] === 40,
+      ),
+    ).toBe(true)
+
+    // Escape cancels the drag: crop and annotation return to the starting state.
+    await act(async () => {
+      dispatchWindowKey({ key: 'Escape' })
+    })
+    await act(async () => {
+      firePointer(canvas, 'pointerup', 70, 175)
+    })
+    expect(harness.container.textContent).toContain('200 × 150')
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 120 && rect[1] === 100 && rect[2] === 60 && rect[3] === 40,
+      ),
+    ).toBe(true)
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
+  })
+
+  it('hides handles and ignores frame drags once editing is locked after a copy failure', async () => {
+    const harness = await mount({ copyResult: { ok: false } })
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 120, y: 120 }, { x: 200, y: 170 })
+    await clickTool(harness, t.annotatorToolRect)
+    expect(cropHandles(harness.container)).toHaveLength(8)
+
+    await confirmClick(harness)
+    expect(cropHandles(harness.container)).toHaveLength(0)
+
+    // A would-be frame move is ignored: the annotation stays at crop-relative
+    // (20,20)-(100,70). Had the frame moved by +50,+30 it would have been
+    // rebased to (-30,-10) and clipped to (0,0,50,40) when drawn.
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 260, y: 220 }, { x: 310, y: 250 })
+    await downloadClick(harness)
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 20 && rect[1] === 20 && rect[2] === 80 && rect[3] === 50,
+      ),
+    ).toBe(true)
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 0 && rect[1] === 0 && rect[2] === 50 && rect[3] === 40,
+      ),
+    ).toBe(false)
+  })
+})
+
+// --- Pin to page -------------------------------------------------------------
+
+describe('pin to page', () => {
+  it('saves once, never touches the clipboard, calls onPinned with the image, then closes', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 80, 90)
+    })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Pin me')
+    await pressKey(editor, 'Enter')
+
+    // Pin sits in the action group directly before Download.
+    const labels = [...harness.container.querySelectorAll('[role="toolbar"] button')].map(
+      (button) => button.getAttribute('aria-label'),
+    )
+    expect(labels.indexOf(t.annotatorPin)).toBe(labels.indexOf(t.annotatorDownload) - 1)
+
+    await click(buttonByLabel(harness.container, t.annotatorPin))
+    await flushAsync()
+
+    expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(harness.copyImage).not.toHaveBeenCalled()
+    expect(harness.cancel).not.toHaveBeenCalled()
+    expect(harness.onPinned).toHaveBeenCalledTimes(1)
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+    const save = lastSave(harness)
+    expect(harness.onPinned).toHaveBeenCalledWith(save.screenshot.dataUrl)
+    expect(save.screenshot.texts).toEqual(['Pin me'])
+    expect(toDataUrlMock).toHaveBeenCalledTimes(1)
+    // Save → pin callback → close.
+    expect(harness.save.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      harness.onPinned.mock.invocationCallOrder[0] ?? 0,
+    )
+    expect(harness.onPinned.mock.invocationCallOrder[0] ?? 0).toBeLessThan(
+      harness.onClose.mock.invocationCallOrder[0] ?? 0,
+    )
+  })
+
+  it('shows the pinning state, blocks other actions and cannot double-save', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    let resolveSave: (value: AnnotatorAck) => void = () => {}
+    const pendingSave = new Promise<AnnotatorAck>((resolve) => {
+      resolveSave = resolve
+    })
+    harness.save.mockImplementationOnce(() => pendingSave)
+
+    await click(buttonByLabel(harness.container, t.annotatorPin))
+    await flushAsync()
+
+    // While pinning: spinner label, all other actions/editing disabled.
+    expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(buttonByLabel(harness.container, t.annotatorPinning).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorConfirm).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorDownload).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorCancel).disabled).toBe(true)
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(true)
+    expect(harness.onPinned).not.toHaveBeenCalled()
+    expect(harness.onClose).not.toHaveBeenCalled()
+
+    // A second press while the save is in flight must not call save again.
+    await click(buttonByLabel(harness.container, t.annotatorPinning))
+    await click(buttonByLabel(harness.container, t.annotatorConfirm))
+    await flushAsync()
+    expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(harness.onPinned).not.toHaveBeenCalled()
+    expect(harness.onClose).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveSave({ ok: true })
+    })
+    await flushAsync()
+    expect(harness.save).toHaveBeenCalledTimes(1)
+    expect(harness.copyImage).not.toHaveBeenCalled()
+    expect(harness.onPinned).toHaveBeenCalledTimes(1)
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays open with the save error when pinning fails and allows a retry', async () => {
+    const harness = await mount({ saveResult: { ok: false, error: 'Draft expired' } })
+    await selectFullPage(harness)
+    await click(buttonByLabel(harness.container, t.annotatorPin))
+    await flushAsync()
+
+    const alert = harness.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain(t.annotatorSaveFailed)
+    expect(alert?.textContent).toContain('Draft expired')
+    expect(harness.onPinned).not.toHaveBeenCalled()
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(harness.copyImage).not.toHaveBeenCalled()
+    expect(harness.cancel).not.toHaveBeenCalled()
+    // Back to idle: Pin and editing are available for a retry.
+    expect(buttonByLabel(harness.container, t.annotatorPin).disabled).toBe(false)
+    expect(buttonByLabel(harness.container, t.annotatorToolRect).disabled).toBe(false)
+
+    harness.save.mockImplementationOnce(async () => ({ ok: true }))
+    await click(buttonByLabel(harness.container, t.annotatorPin))
+    await flushAsync()
+    expect(harness.save).toHaveBeenCalledTimes(2)
+    expect(harness.copyImage).not.toHaveBeenCalled()
+    expect(harness.onPinned).toHaveBeenCalledTimes(1)
+    expect(harness.onClose).toHaveBeenCalledTimes(1)
+    expect(harness.cancel).not.toHaveBeenCalled()
+    const retryCall = harness.save.mock.calls[1] as [string, PickedScreenshotSave]
+    expect(harness.onPinned).toHaveBeenCalledWith(retryCall[1].screenshot.dataUrl)
+  })
+
+  it('shows a save error and stays open when flattening for Pin fails', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    toDataUrlMock.mockReturnValue('not-a-data-url')
+    await click(buttonByLabel(harness.container, t.annotatorPin))
+    await flushAsync()
+    const alert = harness.container.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain(t.annotatorSaveFailed)
+    expect(harness.save).not.toHaveBeenCalled()
+    expect(harness.copyImage).not.toHaveBeenCalled()
+    expect(harness.onPinned).not.toHaveBeenCalled()
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(buttonByLabel(harness.container, t.annotatorPin).disabled).toBe(false)
   })
 })
