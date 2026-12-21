@@ -1,7 +1,7 @@
 # Cogflo 更名计划（GitHub 仓库、对外品牌与旧名可检索）
 
 - 日期：2026-12-21
-- 状态：实施中
+- 状态：已完成（2026-12-21）
 - 目标仓库：`dcc123456/cogflo`（由 `dcc123456/browser-copilot` 改名）
 - 产品名：**Cogflo**（cognition + flow）
 - 相关：README、website、docs、扩展 manifest / UI、GitHub 更新器与反馈入口、仓库描述 / 主题 / 主页
@@ -88,3 +88,16 @@ curl -sS -G https://api.github.com/search/repositories --data-urlencode 'q=cogfl
 ```
 
 （GitHub 搜索索引可能有分钟级延迟；未命中时等待后重试并确认描述/README 已生效。）
+
+## 7. 验收结果（2026-12-21）
+
+更名提交 `2fd8484` 推送后实测：
+
+- 旧地址：`https://github.com/dcc123456/browser-copilot` → 301 `https://github.com/dcc123456/cogflo`；`api.github.com/repos/dcc123456/browser-copilot` → 301 到仓库数字 ID，跟随后的 `full_name` 为 `dcc123456/cogflo`；旧 git remote 的 `ls-remote` 正常。
+- 旧名搜索：GitHub 仓库默认搜索 `dcc123456/browser-copilot` 返回 **1** 条结果——`dcc123456/cogflo`，摘要以 “Formerly dcc123456/browser-copilot.” 开头；`in:description` 同为 1 条；`in:readme` 为 2 条（新仓库与 `geek-dream999/browser-copilot`），新仓库排第一。浏览器真实打开该搜索页确认结果卡片显示了曾用名。
+- 唯一性：`cogflo in:name fork:true` 共 28 条近似结果（多为 `CogFlow` 系），精确同名（大小写不敏感、含 fork）**只有** `dcc123456/cogflo`；默认搜索 `cogflo` 首位也是新仓库。
+- 仓库信息：描述、Homepage（`https://dcc123456.github.io/cogflo/`）、topics（含 `browser-copilot` 与 `cogflo`）已更新；旧描述/旧品牌不再出现在仓库首页。
+- 站点：`https://dcc123456.github.io/cogflo/` 与 `/cogflo/docs/index.html` 返回 200，首页标题为 `Cogflo — AI Browser Automation Chrome Extension & MCP Server`，页脚含 “Formerly Browser Copilot”；旧 Pages 地址 `https://dcc123456.github.io/browser-copilot/` 返回 404（GitHub 项目 Pages 不重定向，符合预期）。
+- README：线上 `main` 的英文/中文 README 顶部均含更名说明与旧全名，其余当前品牌为 Cogflo；release 包名、MCP 服务名等兼容标识保留。
+- 本地门禁见同日 memory 条目：typecheck / test（568 文件 6482 例）/ format:check / docs:check / build / build:firefox / server:typecheck / server:test 全绿；全仓 lint 因既有 `tmp/` 与 `dist-*` 产物失败，改动代码文件 eslint 0 error。
+- 未验证项：当前 Chrome 中已加载的 unpacked 扩展仍是旧构建，未重载以避免中断用户正在使用的 MCP 会话；新构建的 manifest 已核对为 `name/short_name/author = Cogflo`、`homepage_url = https://github.com/dcc123456/cogflo`，Firefox `gecko.id` 保持 `browser-copilot@dcc123456.github.io`。
