@@ -268,6 +268,10 @@ export const startPicker: PickerStart = async (args) => {
     markedCount: (count: number): string =>
       locale === 'zh' ? `已标记 ${count} 个` : `${count} marked`,
     screenshotFailed: locale === 'zh' ? '截图失败' : 'Screenshot failed',
+    screenshotReloadHint:
+      locale === 'zh'
+        ? '如果刚更新过扩展，请刷新页面后重试'
+        : 'If the extension was just updated, refresh the page and try again',
   }
 
   // --- selector builder (mirrors build-selector.ts; inlined for injection) ---
@@ -798,14 +802,32 @@ export const startPicker: PickerStart = async (args) => {
     }
   }
 
-  function sendSelectionAwait(message: Record<string, unknown>): Promise<boolean> {
+  function sendSelectionAwait(
+    message: Record<string, unknown>,
+  ): Promise<{ ok: boolean; error?: string }> {
     try {
       return chrome.runtime
         .sendMessage(message)
-        .then((response: { ok?: unknown } | undefined) => response?.ok !== false)
-        .catch(() => false)
-    } catch {
-      return Promise.resolve(false)
+        .then((response: { ok?: unknown; error?: unknown } | undefined) => {
+          if (response?.ok === false) {
+            return {
+              ok: false,
+              ...(typeof response.error === 'string' && response.error
+                ? { error: response.error }
+                : {}),
+            }
+          }
+          return { ok: true }
+        })
+        .catch((error: unknown) => ({
+          ok: false,
+          ...(error instanceof Error && error.message ? { error: error.message } : {}),
+        }))
+    } catch (error) {
+      return Promise.resolve({
+        ok: false,
+        ...(error instanceof Error && error.message ? { error: error.message } : {}),
+      })
     }
   }
 
@@ -838,9 +860,9 @@ export const startPicker: PickerStart = async (args) => {
     }
   }
 
-  function reportMarkBatch(): Promise<boolean> {
+  function reportMarkBatch(): Promise<{ ok: boolean; error?: string }> {
     const batch = markBatch()
-    if (!batch) return Promise.resolve(true)
+    if (!batch) return Promise.resolve({ ok: true })
     return sendSelectionAwait({
       type: 'picker:context',
       batch,
@@ -848,7 +870,7 @@ export const startPicker: PickerStart = async (args) => {
     })
   }
 
-  function clearStoredContext(): Promise<boolean> {
+  function clearStoredContext(): Promise<{ ok: boolean; error?: string }> {
     const previous = batchId
     batchId = ''
     preserveScreenshot = false
@@ -1730,9 +1752,14 @@ export const startPicker: PickerStart = async (args) => {
     if (activeNoteLabel !== null) finishNoteEditor(true)
     if (marks.length > 0) {
       const saved = await reportMarkBatch()
-      if (!saved) {
+      if (!saved.ok) {
         screenshotBusy = false
-        showCopiedToast(STRINGS.screenshotFailed, true)
+        showCopiedToast(
+          saved.error
+            ? `${STRINGS.screenshotFailed}: ${saved.error}. ${STRINGS.screenshotReloadHint}`
+            : `${STRINGS.screenshotFailed}: ${STRINGS.screenshotReloadHint}`,
+          true,
+        )
         return
       }
     }
@@ -1757,7 +1784,9 @@ export const startPicker: PickerStart = async (args) => {
     host.style.display = ''
     screenshotBusy = false
     showCopiedToast(
-      response?.error ? `${STRINGS.screenshotFailed}: ${response.error}` : STRINGS.screenshotFailed,
+      response?.error
+        ? `${STRINGS.screenshotFailed}: ${response.error}`
+        : `${STRINGS.screenshotFailed}: ${STRINGS.screenshotReloadHint}`,
       true,
     )
   }
@@ -1875,7 +1904,7 @@ export const startPicker: PickerStart = async (args) => {
     const label = toastRoot.querySelector('[data-role="toast-text"]')
     if (label) label.textContent = text
     document.documentElement.appendChild(toastHost)
-    setTimeout(() => toastHost.remove(), 1800)
+    setTimeout(() => toastHost.remove(), isError ? 4200 : 1800)
   }
 
   /** Select mode: the card's commit, shared by the button and the Enter key. */

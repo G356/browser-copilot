@@ -88,6 +88,24 @@ describe('in-page annotator overlay', () => {
     expect(document.activeElement).toBe(pageButton)
   })
 
+  it('restores the scroll state recorded by a stale overlay host', async () => {
+    const stale = document.createElement('div')
+    stale.id = HOST_ID
+    stale.dataset.previousHtmlOverflow = ''
+    stale.dataset.previousBodyOverflow = ''
+    document.documentElement.appendChild(stale)
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+
+    await act(async () => {
+      closeAnnotatorOverlay()
+    })
+
+    expect(host()).toBeNull()
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(document.body.style.overflow).toBe('')
+  })
+
   it('replaces an earlier overlay while preserving the page original scroll state', async () => {
     const firstClose = await open('draft-1', vi.fn(), '.first-marker{}')
     const secondClose = await open('draft-2', vi.fn(), '.second-marker{}')

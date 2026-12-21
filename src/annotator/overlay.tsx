@@ -49,7 +49,15 @@ function OverlayFrame({ children }: { children: ReactNode }): JSX.Element {
 }
 
 function removeStaleHosts(): void {
-  for (const stale of document.querySelectorAll(`#${HOST_ID}`)) stale.remove()
+  for (const stale of document.querySelectorAll<HTMLElement>(`#${HOST_ID}`)) {
+    // A host orphaned by an extension update still carries the scroll values
+    // it replaced; put them back before removing it or the page stays locked.
+    const htmlOverflow = stale.dataset.previousHtmlOverflow
+    const bodyOverflow = stale.dataset.previousBodyOverflow
+    stale.remove()
+    if (htmlOverflow !== undefined) document.documentElement.style.overflow = htmlOverflow
+    if (bodyOverflow !== undefined && document.body) document.body.style.overflow = bodyOverflow
+  }
 }
 
 /** Closes the current overlay without invoking its App callback (replacement/teardown). */
@@ -81,6 +89,8 @@ export function openAnnotatorOverlay(
   const host = document.createElement('div')
   host.id = HOST_ID
   host.style.all = 'initial'
+  host.dataset.previousHtmlOverflow = previousHtmlOverflow
+  host.dataset.previousBodyOverflow = previousBodyOverflow
   const shadow = host.attachShadow({ mode: 'open' })
   if (uiCss) {
     const style = document.createElement('style')

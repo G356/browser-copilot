@@ -37,6 +37,8 @@
 
 选择器关闭后，页面保留一层固定定位的标记层：每个已解析元素有编号框和可点击的批注气泡（无批注时显示“加批注”）。气泡点击会重新打开选择器并恢复该标签页保存的标记，自动聚焦对应批注；选择器 host 存在时标记层隐藏，避免重复。页面刷新后，只要 URL 与批次一致且选择器仍能解析，标记层重新出现。无法解析的元素不出现在层上。选择器被停用时标记层隐藏。
 
+扩展安装/更新（`runtime.onInstalled`）时，后台向已打开的标签页重投当前选择器脚本：已有 launcher 若能回执则更新状态，否则注入当前 launcher 文件。新实例启动时先触发旧 picker 的 Close（让其移除挂在 window 上的事件监听），再清理旧标记层和旧浮层，随后挂上新准星；旧 picker 会话退出。这样更新扩展后无需刷新页面即可继续使用新脚本；若页面仍被更旧、无法接管的脚本控制，截图失败 toast 明确提示刷新页面后重试。
+
 ## 3. 截图与编辑
 
 1. 点击截图时先隐藏选择器 UI，等待重绘，再请求后台截取来源标签页当前可见视口；后台确认来源仍是活动标签页，复用现有 `captureVisibleTab` 通道。失败时恢复选择器并保留标记。
@@ -71,7 +73,7 @@
 
 1. 共享类型与纯逻辑：标记批次、截图/草稿、消息、工具清单；框选/图片/摘要上限。
 2. 页面选择器：命令条、mark 状态、拖动阈值与框选、批注输入区、截图请求、`resume`/`focusNote` 恢复已有标记；页面持久标记层（`src/inpage/picker-marks-layer.ts`）；保持 select/verify 以及工作流编辑器调用不变。
-3. 后台：扩展现有选择存储与 picker bridge；加强 `captureVisiblePage` 的来源标签页校验；截取后通过 `tabs.sendMessage` 在原标签页挂载浮层、维护草稿、Done/Cancel 和标签页清理；切换/编辑时广播标记；`picker:getContext` 供恢复；图片剪贴板走内容脚本 + offscreen 回退。
+3. 后台：扩展现有选择存储与 picker bridge；加强 `captureVisiblePage` 的来源标签页校验；截取后通过 `tabs.sendMessage` 在原标签页挂载浮层、维护草稿、Done/Cancel 和标签页清理；切换/编辑时广播标记；`picker:getContext` 供恢复；安装/更新时向现有标签页重投当前 launcher；图片剪贴板走内容脚本。
 4. 编辑器：复用 `src/annotator/**` 的 React App，新增 `overlay.tsx` 作为原标签页内的浮层宿主；不再构建独立编辑页。
 5. MCP：`agent-api.ts` 新工具与内容块结果；`agent.ts` 的 `read_selected_element` 批注字段；`public/mcp-server.mjs` 的内容块透传、大帧/分片和静态工具项。
 6. 文档：README 英中、工具说明、设置说明、发布说明。

@@ -453,8 +453,11 @@ synced, not encrypted) — use a local model if that's unacceptable.
   another URL is flagged stale). If you edit marks after taking a screenshot,
   the previous screenshot is kept but flagged stale until you take a new one.
   The newest marks replace the previous batch, and everything is discarded when
-  the browser session ends. The workflow editor's picker is a separate tool and
-  keeps its card.
+  the browser session ends. Reloading or updating the extension hands the
+  current picker to open tabs and retires old picker sessions; if a page is
+  still running an older page script, the screenshot failure prompt asks for
+  one refresh. The workflow editor's picker is a separate tool and keeps its
+  card.
 - **Long conversations.** Old page reads and oversized tool results are reclaimed
   through a request projection, so the transcript you keep is never rewritten —
   the model is told when a read was retired and can read the page again. When the

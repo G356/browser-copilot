@@ -33,7 +33,7 @@ import type {
 import { avoidOverlap, clampBox, type Box } from '../lib/floating-layout'
 import { closeAnnotatorOverlay, openAnnotatorOverlay } from '../annotator/overlay'
 import { startPicker } from './element-picker'
-import { createPickerMarksLayer } from './picker-marks-layer'
+import { createPickerMarksLayer, PICKER_MARKS_LAYER_HOST_ID } from './picker-marks-layer'
 import rawPickerUiCss from '../ui/design-system.css?inline'
 
 const HOST_ID = 'bc-element-picker-launcher'
@@ -84,8 +84,23 @@ let dragged = false
 /** The crosshair's own position: center in viewport percentages. */
 let currentPos: { x: number; y: number } | null = null
 
-// A stale overlay host from a previous content-script injection would keep
-// showing over the page; drop it before wiring the new instance.
+// A content-script injection after an extension update takes over a tab whose
+// old instance may still show the picker, marks layer and overlay. Clicking
+// the old picker's Close lets it remove its own window listeners; removing
+// only the host leaves those listeners behind and they can swallow the fresh
+// crosshair's press. The remaining hosts are orphaned, so drop them; `mount()`
+// below replaces the crosshair once the fresh status arrives.
+for (const stale of document.querySelectorAll<HTMLElement>(`#${PICKER_HOST_ID}`)) {
+  const closeButton = stale.shadowRoot?.querySelector<HTMLElement>('[data-pick-act="close"]')
+  if (closeButton) closeButton.click()
+  else {
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+  }
+  stale.remove()
+}
+for (const stale of document.querySelectorAll(`#${PICKER_MARKS_LAYER_HOST_ID}`)) stale.remove()
 closeAnnotatorOverlay()
 
 const marksLayer = createPickerMarksLayer({

@@ -24,7 +24,9 @@ step. The new MCP tool `read_selected_context` returns the latest marked batch
 in the connected assistant's browser window as a text block plus a standard MCP
 image block, so external assistants such as WorkBuddy can read the feedback
 directly. Editing marks after a screenshot keeps the image but flags it stale
-until a new screenshot is taken.
+until a new screenshot is taken. Reloading or updating the extension hands the
+current picker to open tabs and retires old picker sessions; if an older page
+script is still in control, the screenshot error asks for one refresh.
 
 ### Fixed — Editing a long prompt no longer jumps the edit form to the top
 

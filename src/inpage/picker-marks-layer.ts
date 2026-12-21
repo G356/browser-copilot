@@ -13,7 +13,7 @@
 import { messagesFor } from '../lib/i18n'
 import type { PickedElement } from '../lib/messages'
 
-const HOST_ID = 'bc-picker-marks-layer'
+export const PICKER_MARKS_LAYER_HOST_ID = 'bc-picker-marks-layer'
 const PENCIL_ICON =
   '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
 
@@ -57,7 +57,7 @@ function resolveElement(selector: string): Element | null {
     }
     nodes.forEach((el) => {
       if (
-        el.id === HOST_ID ||
+        el.id === PICKER_MARKS_LAYER_HOST_ID ||
         el.id === 'bc-element-picker' ||
         el.id === 'bc-element-picker-launcher' ||
         el.id === 'browser-copilot-floating-host' ||
@@ -81,7 +81,10 @@ function resolveElement(selector: string): Element | null {
       continue
     }
     for (const match of matches) {
-      if (match.closest(`#${HOST_ID}, #bc-element-picker, #bc-annotator-overlay`)) continue
+      if (
+        match.closest(`#${PICKER_MARKS_LAYER_HOST_ID}, #bc-element-picker, #bc-annotator-overlay`)
+      )
+        continue
       return match
     }
   }
@@ -117,9 +120,9 @@ export function createPickerMarksLayer(options: PickerMarksLayerOptions): Picker
 
   const ensureHost = (): void => {
     if (host?.isConnected) return
-    for (const stale of document.querySelectorAll(`#${HOST_ID}`)) stale.remove()
+    for (const stale of document.querySelectorAll(`#${PICKER_MARKS_LAYER_HOST_ID}`)) stale.remove()
     host = document.createElement('div')
-    host.id = HOST_ID
+    host.id = PICKER_MARKS_LAYER_HOST_ID
     host.style.all = 'initial'
     const shadow = host.attachShadow({ mode: 'open' })
     if (options.uiCss) {

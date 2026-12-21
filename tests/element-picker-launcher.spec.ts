@@ -131,4 +131,36 @@ describe('element-picker launcher', () => {
     expect(host.style.left).not.toBe('')
     expect(host.style.position).toBe('fixed')
   })
+
+  it('retires stale picker, marks layer and overlay hosts when a fresh instance takes over', async () => {
+    const stalePicker = document.createElement('div')
+    stalePicker.id = 'bc-element-picker'
+    const pickerShadow = stalePicker.attachShadow({ mode: 'open' })
+    pickerShadow.innerHTML = '<button data-pick-act="close"></button>'
+    let closed = 0
+    pickerShadow.querySelector('button')!.addEventListener('click', () => {
+      closed += 1
+      stalePicker.remove()
+    })
+    document.documentElement.appendChild(stalePicker)
+    const staleLayer = document.createElement('div')
+    staleLayer.id = 'bc-picker-marks-layer'
+    document.documentElement.appendChild(staleLayer)
+    const staleOverlay = document.createElement('div')
+    staleOverlay.id = 'bc-annotator-overlay'
+    staleOverlay.dataset.previousHtmlOverflow = ''
+    staleOverlay.dataset.previousBodyOverflow = ''
+    document.documentElement.appendChild(staleOverlay)
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+
+    vi.resetModules()
+    await import('../src/inpage/element-picker-launcher')
+    await vi.waitFor(() => expect(closed).toBe(1))
+    await vi.waitFor(() => expect(document.getElementById('bc-element-picker')).toBeNull())
+    expect(document.getElementById('bc-picker-marks-layer')).toBeNull()
+    expect(document.getElementById('bc-annotator-overlay')).toBeNull()
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(document.body.style.overflow).toBe('')
+  })
 })

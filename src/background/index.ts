@@ -451,10 +451,23 @@ chrome.runtime.onInstalled.addListener(() => {
   void checkForUpdates({ force: true }).catch((error: unknown) =>
     console.error('[Cogflo] update check failed', error),
   )
-  // Pre-compile the OCR WASM + language model in the offscreen document so the
-  // first captcha read doesn't pay a multi-second cold start. Best effort.
+  // An extension update replaces the worker while tabs keep their old content
+  // scripts. Those scripts lose their extension context, so the crosshair can
+  // stay visible but its picker can no longer message the worker. Hand the
+  // current launcher to every tab now, which also retires the old instances;
+  // the same pass lets a fresh install show the button without a page refresh.
+  // Pre-compile OCR at the same time; both are best effort.
   void getSettings()
-    .then((s) => warmupOcr(s.ocrLanguage))
+    .then((s) => {
+      void warmupOcr(s.ocrLanguage).catch(() => {})
+      if (!s.elementPickerEnabled) return
+      return broadcastElementPicker(
+        true,
+        pickerLocale(s.locale),
+        s.elementPickerFormat,
+        s.elementPickerSelectOnly,
+      )
+    })
     .catch(() => {})
   void rescheduleAll().catch((error: unknown) =>
     console.error('[Cogflo] could not reschedule tasks', error),

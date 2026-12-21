@@ -16,6 +16,8 @@ const PAGE = `
 
 let sent: Record<string, unknown>[] = []
 let captureReply: { ok?: boolean; error?: string } | undefined
+let captureReject = false
+let contextFailure: string | undefined
 let contextReply:
   { ok?: boolean; batch?: { batchId?: string; url?: string; elements?: unknown[] } } | undefined
 
@@ -24,8 +26,15 @@ beforeAll(() => {
     runtime: {
       sendMessage: (message: Record<string, unknown>) => {
         sent.push(message)
-        if (message.type === 'picker:capture') return Promise.resolve(captureReply)
+        if (message.type === 'picker:capture') {
+          return captureReject
+            ? Promise.reject(new Error('Extension context invalidated'))
+            : Promise.resolve(captureReply)
+        }
         if (message.type === 'picker:getContext') return Promise.resolve(contextReply)
+        if (message.type === 'picker:context' && contextFailure) {
+          return Promise.resolve({ ok: false, error: contextFailure })
+        }
         return Promise.resolve({ ok: true })
       },
     },
@@ -108,6 +117,8 @@ beforeEach(() => {
   document.body.innerHTML = PAGE
   sent = []
   captureReply = undefined
+  captureReject = false
+  contextFailure = undefined
   contextReply = undefined
 })
 
@@ -311,6 +322,40 @@ describe('element picker: mark mode, notes and marquee', () => {
     })
     expect(typeof capture?.batchId).toBe('string')
     expect(document.getElementById('bc-element-picker')).toBeNull()
+  })
+
+  it('shows the worker error plus the refresh hint when marks cannot be saved before a screenshot', async () => {
+    await mount()
+    buttonByAct('mark').click()
+    clickGesture(document.getElementById('buy')!)
+    await flush()
+    contextFailure = 'Could not store the marked selection.'
+
+    buttonByAct('screenshot').click()
+    await new Promise((resolve) => setTimeout(resolve, 120))
+
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
+    const text = document.getElementById('bc-element-picker-toast')?.shadowRoot?.textContent ?? ''
+    expect(text).toContain('Could not store the marked selection.')
+    expect(text).toContain('refresh the page')
+    expect(sent.some((message) => message.type === 'picker:capture')).toBe(false)
+  })
+
+  it('asks for a page refresh when the worker cannot be reached for a screenshot', async () => {
+    await mount()
+    buttonByAct('mark').click()
+    clickGesture(document.getElementById('buy')!)
+    await flush()
+    captureReject = true
+
+    buttonByAct('screenshot').click()
+    await new Promise((resolve) => setTimeout(resolve, 120))
+
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
+    const toast = document.getElementById('bc-element-picker-toast')
+    const text = toast?.shadowRoot?.textContent ?? ''
+    expect(text).toContain('Screenshot failed')
+    expect(text).toContain('refresh the page')
   })
 
   it('keeps the picker and marks when the screenshot request fails', async () => {
