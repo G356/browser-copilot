@@ -63,6 +63,14 @@ an outside press or Escape dismisses it. Current values, errors, security
 warnings and action links stay visible, as does the provider dialog's dynamic
 preset description. The new accessible label is bilingual.
 
+### Changed — Local agent access starts collapsed
+
+The **Local agent access** card in Settings is now a one-line header by default.
+Clicking the header (or pressing Enter/Space on it) expands the enable switch,
+connection status, per-agent window assignments and the connection editor
+button; clicking again collapses it. The ⓘ description remains available from
+the header without toggling the card.
+
 ### Changed — Renamed to Cogflo
 
 The project is now **Cogflo** and its repository lives at

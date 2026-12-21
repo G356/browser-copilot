@@ -281,6 +281,9 @@ export default function SettingsTab({ onLocaleChange }: Props) {
   const [promptOpen, setPromptOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [operatorToolsOpen, setOperatorToolsOpen] = useState(false)
+  // The local-agent card starts as a one-line header; its switch and status
+  // stay out of the settings scan until the user opens it.
+  const [localAgentOpen, setLocalAgentOpen] = useState(false)
   // Local drafts for the local-agent URL and token so typing does not write to
   // storage on every keystroke; both are committed on blur.
   const [agentUrlDraft, setAgentUrlDraft] = useState('')
@@ -894,103 +897,120 @@ export default function SettingsTab({ onLocaleChange }: Props) {
 
       {/* --- Local agent (WebSocket + MCP adapter) --- */}
       <div className="card">
-        <div className="mb-1.5 flex items-center gap-1.5">
-          <div className="card-title">{t.settingsLocalAgent}</div>
+        <div className="flex items-center gap-1.5">
+          <button
+            aria-controls={localAgentOpen ? 'local-agent-settings-body' : undefined}
+            aria-expanded={localAgentOpen}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0! bg-transparent! p-0! text-left"
+            onClick={() => setLocalAgentOpen((open) => !open)}
+            type="button"
+          >
+            <span className="disclosure-caret" aria-hidden="true">
+              {localAgentOpen ? '▾' : '▸'}
+            </span>
+            <span className="card-title">{t.settingsLocalAgent}</span>
+          </button>
           <InfoHint topic={t.settingsLocalAgent}>{t.settingsLocalAgentIntro}</InfoHint>
         </div>
-        <Switch
-          checked={settings.localAgentEnabled}
-          label={t.settingsLocalAgentEnable}
-          onChange={(localAgentEnabled) =>
-            void mutate({
-              type: 'settings.set',
-              patch: { localAgentEnabled },
-            })
-          }
-        />
-        {settings.localAgentEnabled && (
-          <>
-            {/* Compact status badge; errors surface as a red dot + short hint. */}
-            {agentStatus && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0 10px' }}>
-                <span
-                  className={`status-badge ${
-                    agentStatus.state === 'connected'
-                      ? 'ok'
-                      : agentStatus.state === 'connecting'
-                        ? 'skip'
-                        : agentStatus.error
-                          ? 'err'
-                          : 'skip'
-                  }`}
-                >
-                  {agentStatus.state === 'connected'
-                    ? t.settingsLocalAgentStatusConnected
-                    : agentStatus.state === 'connecting'
-                      ? t.settingsLocalAgentStatusConnecting
-                      : t.settingsLocalAgentStatusDisconnected}
-                </span>
-                {agentStatus.error && (
-                  <span
-                    className="hint error"
-                    style={{
-                      margin: 0,
-                      flex: 1,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                    title={
-                      /ERR_CONNECTION_REFUSED|ECONNREFUSED|CONNECTION_REFUSED/i.test(
-                        agentStatus.error,
-                      )
-                        ? t.settingsLocalAgentErrorRefused
-                        : t.settingsLocalAgentStatusError({ error: agentStatus.error })
-                    }
+        {localAgentOpen && (
+          <div className="mt-3" id="local-agent-settings-body">
+            <Switch
+              checked={settings.localAgentEnabled}
+              label={t.settingsLocalAgentEnable}
+              onChange={(localAgentEnabled) =>
+                void mutate({
+                  type: 'settings.set',
+                  patch: { localAgentEnabled },
+                })
+              }
+            />
+            {settings.localAgentEnabled && (
+              <>
+                {/* Compact status badge; errors surface as a red dot + short hint. */}
+                {agentStatus && (
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0 10px' }}
                   >
-                    {'● '}
-                    {/ERR_CONNECTION_REFUSED|ECONNREFUSED|CONNECTION_REFUSED/i.test(
-                      agentStatus.error,
-                    )
-                      ? t.settingsLocalAgentErrorRefused
-                      : t.settingsLocalAgentStatusError({ error: agentStatus.error })}
-                  </span>
+                    <span
+                      className={`status-badge ${
+                        agentStatus.state === 'connected'
+                          ? 'ok'
+                          : agentStatus.state === 'connecting'
+                            ? 'skip'
+                            : agentStatus.error
+                              ? 'err'
+                              : 'skip'
+                      }`}
+                    >
+                      {agentStatus.state === 'connected'
+                        ? t.settingsLocalAgentStatusConnected
+                        : agentStatus.state === 'connecting'
+                          ? t.settingsLocalAgentStatusConnecting
+                          : t.settingsLocalAgentStatusDisconnected}
+                    </span>
+                    {agentStatus.error && (
+                      <span
+                        className="hint error"
+                        style={{
+                          margin: 0,
+                          flex: 1,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={
+                          /ERR_CONNECTION_REFUSED|ECONNREFUSED|CONNECTION_REFUSED/i.test(
+                            agentStatus.error,
+                          )
+                            ? t.settingsLocalAgentErrorRefused
+                            : t.settingsLocalAgentStatusError({ error: agentStatus.error })
+                        }
+                      >
+                        {'● '}
+                        {/ERR_CONNECTION_REFUSED|ECONNREFUSED|CONNECTION_REFUSED/i.test(
+                          agentStatus.error,
+                        )
+                          ? t.settingsLocalAgentErrorRefused
+                          : t.settingsLocalAgentStatusError({ error: agentStatus.error })}
+                      </span>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
 
-            {/* Per-connection window assignment: each connected agent can be
+                {/* Per-connection window assignment: each connected agent can be
                 bound to one window, so several agents drive SEPARATE windows
                 concurrently. Usable independently in every window's panel;
                 assignments are global settings synced via storage events. */}
-            {(agentStatus?.agents ?? []).length >= 1 && (
-              <AgentBindingsCard
-                t={t}
-                agents={agentStatus!.agents}
-                windows={pluginWindows}
-                bindings={settings.localAgentBindings ?? {}}
-                myWindowId={myWindowId}
-                onAssign={(agentId, agentName, windowId) =>
-                  void mutate({ type: 'agent.bindings.set', agentId, agentName, windowId })
-                }
-              />
-            )}
+                {(agentStatus?.agents ?? []).length >= 1 && (
+                  <AgentBindingsCard
+                    t={t}
+                    agents={agentStatus!.agents}
+                    windows={pluginWindows}
+                    bindings={settings.localAgentBindings ?? {}}
+                    myWindowId={myWindowId}
+                    onAssign={(agentId, agentName, windowId) =>
+                      void mutate({ type: 'agent.bindings.set', agentId, agentName, windowId })
+                    }
+                  />
+                )}
 
-            {/* Connection editing moved into the dialog (button below); this
+                {/* Connection editing moved into the dialog (button below); this
                 card stays a status surface: enable switch, live state, and —
                 for a multi-agent setup — per-window connection assignment. */}
-            <div className="actions">
-              <button
-                onClick={() => {
-                  setAgentNotice(null)
-                  setOpenDialog('agent')
-                }}
-                type="button"
-              >
-                {t.settingsLocalAgentConfigure}
-              </button>
-            </div>
-          </>
+                <div className="actions">
+                  <button
+                    onClick={() => {
+                      setAgentNotice(null)
+                      setOpenDialog('agent')
+                    }}
+                    type="button"
+                  >
+                    {t.settingsLocalAgentConfigure}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         )}
       </div>
 
