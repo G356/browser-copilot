@@ -28,3 +28,8 @@ memory/2026-12-14.md
 # makes "local red, CI green" and teaches people to ignore a red gate.
 server/data
 server/workflows.json
+
+# The 2026-12-21 entry lists test-file globs (tests/mcp-*.spec.ts and
+# friends). Prettier rewrites those asterisks to underscores, which would
+# corrupt the frozen memory entry; leave it verbatim like 2026-12-14.
+memory/2026-12-21.md
