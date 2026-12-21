@@ -433,18 +433,28 @@ synced, not encrypted) — use a local model if that's unacceptable.
   highlight, click an element: the CSS selector, the visible text, or the HTML
   (children included) is copied to your clipboard and the element is recorded
   for the local agent. Turn on **Start directly in mark mode** (or click
-  **Mark** in the picker) to mark elements without copying: click one, Ctrl/Cmd+click to add or remove, or drag a marquee to mark everything fully inside.
-  Each mark gets a stable number and an anchored note field for saying how it
-  should change. Press **Screenshot** to capture the visible page, frame the
-  part to keep, and annotate it (text, arrows, rectangles, pen) with the marked
-  elements outlined and numbered. **Save for MCP assistant** keeps the final
-  image and notes in this browser session; a connected MCP client can call
-  `read_selected_context` to receive the labels, selectors and notes as text
-  plus the annotated screenshot as a real MCP image block — no vision-model
-  summary and no image URL. `read_selected_element` also returns each element's
-  notes (and a pick on another URL is flagged stale). The newest marks replace
-  the previous batch, and everything is discarded when the browser session
-  ends. The workflow editor's picker is a separate tool and keeps its card.
+  **Mark** in the picker) to mark elements without copying: click one,
+  Ctrl/Cmd+click to add or remove, or drag a marquee to mark everything fully
+  inside. Each mark gets a stable number and an anchored note field for saying
+  how it should change. After the picker closes, the marks stay on the page as
+  numbered boxes and clickable note chips; click a chip to reopen the picker on
+  those marks with that note focused, ready to edit. Press **Screenshot** to
+  open an editor **overlay in the same tab** (no new tab and no
+  browser window change). Frame the part to keep, then annotate it with
+  text, arrows, rectangles or pen strokes; the marked elements are outlined and
+  numbered, and their notes appear as callouts. **Copy image** puts the flattened
+  annotated PNG on the clipboard so you can paste it into any assistant (the
+  browser only exposes image clipboard writes on secure, HTTPS pages). **Done**
+  commits the image and notes to this browser session; there is no separate
+  "save for MCP" step. A connected MCP client can call `read_selected_context` to
+  receive the labels, selectors and notes as text plus the annotated screenshot
+  as a real MCP image block — no vision-model summary and no image URL.
+  `read_selected_element` also returns each element's notes (and a pick on
+  another URL is flagged stale). If you edit marks after taking a screenshot,
+  the previous screenshot is kept but flagged stale until you take a new one.
+  The newest marks replace the previous batch, and everything is discarded when
+  the browser session ends. The workflow editor's picker is a separate tool and
+  keeps its card.
 - **Long conversations.** Old page reads and oversized tool results are reclaimed
   through a request projection, so the transcript you keep is never rewritten —
   the model is told when a read was retired and can read the page again. When the

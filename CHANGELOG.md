@@ -12,15 +12,19 @@ The page element picker can now enter a mark session without copying. Click an
 element, Ctrl/Cmd+click to add or remove details, or drag across several
 elements to mark everything fully inside the marquee. Each mark gets a stable
 number and a note field beside it; notes are saved with the element and returned
-by `read_selected_element`. Press **Screenshot** to capture the visible page,
-frame the area to keep, and annotate it with text, arrows, rectangles, pen
-strokes, and the numbered boxes of the marked elements. The saved image and its
-structure are kept in this browser session. The new MCP tool
-`read_selected_context` returns the latest marked batch in the connected
-assistant's browser window as a text block plus a standard MCP image block, so
-an external assistant such as WorkBuddy can read the user's exact on-page
-feedback without a vision-model round trip. `read_selected_element` keeps its
-old fields and behaviour.
+by `read_selected_element`. Marks stay visible on the page after the picker
+closes as numbered boxes and clickable note chips; clicking a chip reopens the
+picker with those marks restored and that note focused for editing. Press
+**Screenshot** to open the editor as an overlay in the same tab, frame the area
+to keep, and annotate it with text, arrows, rectangles, pen strokes, the
+elements' numbered boxes and note callouts. **Copy image** puts the annotated
+PNG on the clipboard for pasting into any assistant, and **Done** commits the
+image and notes to the browser session — there is no separate save-for-MCP
+step. The new MCP tool `read_selected_context` returns the latest marked batch
+in the connected assistant's browser window as a text block plus a standard MCP
+image block, so external assistants such as WorkBuddy can read the feedback
+directly. Editing marks after a screenshot keeps the image but flags it stale
+until a new screenshot is taken.
 
 ### Changed — Renamed to Cogflo
 

@@ -75,6 +75,7 @@ export function selectedContextText(
     title: string
     elements: PickedElement[]
     screenshot?: PickedScreenshot
+    screenshotStale?: boolean
   },
   stale: boolean,
 ): string {
@@ -104,6 +105,7 @@ export function selectedContextText(
             boxesShown: batch.screenshot.boxesShown,
             visibleLabels: batch.screenshot.visibleLabels,
             texts: batch.screenshot.texts,
+            stale: batch.screenshotStale === true,
           }
         : { present: false },
       notes:

@@ -1,15 +1,14 @@
 /**
- * Temporary annotator tab: loads the screenshot draft from the background,
- * walks through crop → annotate, then flattens and saves (or cancels).
- *
- * The background worker owns the draft lifecycle and closes this tab after a
- * successful save; the editor also calls `window.close()` as a fallback.
+ * Screenshot editor: loads a draft from the background, walks through crop →
+ * annotate, flattens/copies the image, and commits or discards the draft. It
+ * renders inside the in-page overlay hosted by the element-picker launcher;
+ * tests mount it directly.
  *
  * @module annotator/App
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { CircleAlert, LoaderCircle, Save } from 'lucide-react'
+import { Check, CircleAlert, Copy, LoaderCircle } from 'lucide-react'
 import { messagesFor, type Locale } from '../lib/i18n'
 import type { PickedBounds, PickedElement, PickedScreenshotDraft } from '../lib/messages'
 import { AnnotateStage } from './AnnotateStage'
@@ -37,6 +36,16 @@ export interface AnnotatorAppProps {
   search?: string
   /** Overrides `window.close()` (tests). */
   onClose?: () => void
+  /**
+   * True in the standalone extension page; false when mounted as an in-page
+   * overlay, where the page's own `<html lang>` must not be rewritten.
+   */
+  syncDocumentLang?: boolean
+  /**
+   * The overlay supplies its own shell and background; the page keeps running
+   * underneath, so only the standalone page adds the beforeunload guard.
+   */
+  guardUnload?: boolean
 }
 
 const defaultLoadImage: ImageLoader = loadImageElement
@@ -62,6 +71,8 @@ export function AnnotatorApp({
   loadImage = defaultLoadImage,
   search,
   onClose = closeWindow,
+  syncDocumentLang = true,
+  guardUnload = true,
 }: AnnotatorAppProps) {
   const draftId = useMemo(
     () => readDraftId(search ?? (typeof window !== 'undefined' ? window.location.search : '')),
@@ -84,11 +95,15 @@ export function AnnotatorApp({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<{ detail?: string } | null>(null)
+  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied' | 'failed' | 'insecure'>(
+    'idle',
+  )
   const closeTimerRef = useRef<number | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    document.documentElement.lang = locale
-  }, [locale])
+    if (syncDocumentLang) document.documentElement.lang = locale
+  }, [locale, syncDocumentLang])
 
   // Load the draft once: fetch, decode the image, then initialize crop/elements.
   useEffect(() => {
@@ -145,6 +160,10 @@ export function AnnotatorApp({
         window.clearTimeout(closeTimerRef.current)
         closeTimerRef.current = null
       }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+        copyTimerRef.current = null
+      }
     },
     [],
   )
@@ -169,14 +188,55 @@ export function AnnotatorApp({
   const dirty = !saved && (cropDirty || elementsDirty || hasAnnotationEdits(annotationState))
 
   useEffect(() => {
-    if (!dirty || saved) return
+    if (!guardUnload || !dirty || saved) return
     const handler = (event: BeforeUnloadEvent): void => {
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', handler)
     return () => window.removeEventListener('beforeunload', handler)
-  }, [dirty, saved])
+  }, [dirty, saved, guardUnload])
+
+  const handleCopy = useCallback(async (): Promise<void> => {
+    if (!draft || !image || saving || saved) return
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = null
+    }
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setCopyState('insecure')
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null
+        setCopyState('idle')
+      }, 3600)
+      return
+    }
+    setCopyState('copying')
+    try {
+      const sceneOverlays = buildElementOverlays(
+        elements,
+        draft.viewport,
+        { width: image.width, height: image.height },
+        crop,
+      )
+      const encoded = await flattenScreenshot({
+        image,
+        crop,
+        overlays: sceneOverlays,
+        annotations: annotationState.annotations,
+        boxesShown: annotationState.boxesShown,
+      })
+      const ack = await bridge.copyImage(encoded.dataUrl)
+      if (!ack.ok) throw new Error(ack.error ?? 'clipboard rejected the image')
+      setCopyState('copied')
+    } catch {
+      setCopyState('failed')
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null
+      setCopyState('idle')
+    }, 2800)
+  }, [draft, image, saving, saved, elements, crop, annotationState, bridge])
 
   const handleSave = useCallback(async (): Promise<void> => {
     if (!draft || !image || !draftId || saving || saved) return
@@ -287,7 +347,34 @@ export function AnnotatorApp({
               {draft.sourceTitle || draft.sourceUrl}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {copyState !== 'idle' ? (
+              <span
+                role={copyState === 'failed' ? 'alert' : 'status'}
+                className={copyState === 'failed' ? 'text-xs text-err' : 'text-xs text-muted'}
+              >
+                {copyState === 'copying'
+                  ? t.annotatorCopying
+                  : copyState === 'copied'
+                    ? t.annotatorCopied
+                    : copyState === 'insecure'
+                      ? t.annotatorCopyInsecure
+                      : t.annotatorCopyFailed}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              disabled={saving || saved || copyState === 'copying'}
+              className={SECONDARY_BUTTON}
+            >
+              {copyState === 'copying' ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" aria-hidden="true" />
+              )}
+              {t.annotatorCopyImage}
+            </button>
             <button
               type="button"
               onClick={() => void handleCancel()}
@@ -306,7 +393,7 @@ export function AnnotatorApp({
                 {saving ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Save className="h-4 w-4" aria-hidden="true" />
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 )}
                 {saving ? t.annotatorSaving : t.annotatorSave}
               </button>

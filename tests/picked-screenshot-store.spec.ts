@@ -1,16 +1,16 @@
 /**
- * The session store behind annotated marks and the temporary editor:
+ * The session store behind annotated marks and the screenshot editor overlay:
  * batch round-trips, screenshot validation, one-batch-per-tab updates, legacy
  * arrays, draft lifecycle and the bounded screenshot budget.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   _resetPickedElementWritesForTests,
+  clearScreenshotDraftsForSourceTab,
   deleteScreenshotDraft,
   getPickedBatch,
   getPickedElements,
   getScreenshotDraft,
-  getScreenshotDraftForEditorTab,
   rememberPickedBatch,
   rememberPickedElements,
   savePickedScreenshot,
@@ -18,7 +18,6 @@ import {
   sanitizePickedBatch,
   sanitizePickedElement,
   sanitizePickedScreenshot,
-  setScreenshotDraftEditor,
 } from '../src/background/element-selection-store'
 
 const PNG =
@@ -179,6 +178,35 @@ describe('batch storage and editor commits', () => {
     expect(read?.screenshot?.texts).toEqual(['make it blue'])
   })
 
+  it('keeps the previous screenshot and marks it stale when resumed marks are edited', async () => {
+    await rememberPickedBatch(7, batch({ screenshot: screenshot() }))
+    await rememberPickedBatch(
+      7,
+      batch({
+        elements: [
+          {
+            ...picked,
+            markId: 'mark-1',
+            label: 1,
+            annotation: 'edited note',
+            bounds: { x: 1, y: 2, width: 3, height: 4 },
+          },
+        ],
+      }),
+      { preserveScreenshot: true },
+    )
+    const read = await getPickedBatch(7)
+    expect(read?.screenshot).toBeDefined()
+    expect(read?.screenshotStale).toBe(true)
+    expect(read?.elements[0]?.annotation).toBe('edited note')
+
+    await savePickedScreenshot(7, 'batch-1', {
+      elements: [{ ...picked, markId: 'mark-1', label: 1, annotation: 'edited note' }],
+      screenshot: screenshot(),
+    })
+    expect((await getPickedBatch(7))?.screenshotStale).toBeUndefined()
+  })
+
   it('refuses to resurrect a batch that was replaced meanwhile', async () => {
     await rememberPickedBatch(7, batch())
     const saved = await savePickedScreenshot(7, 'batch-old', {
@@ -232,7 +260,7 @@ describe('batch storage and editor commits', () => {
   })
 })
 
-describe('temporary editor drafts', () => {
+describe('screenshot editor drafts', () => {
   const draft = (id = 'shot-1') => ({
     id,
     batchId: 'batch-1',
@@ -247,14 +275,16 @@ describe('temporary editor drafts', () => {
     elements: [picked],
   })
 
-  it('stores, links to its editor tab, finds it and deletes it', async () => {
+  it('stores a draft, overlays it without tab state, deletes it and clears by source tab', async () => {
     const stored = await saveScreenshotDraft(draft())
     expect(stored?.id).toBe('shot-1')
-    await setScreenshotDraftEditor('shot-1', 99)
-    expect((await getScreenshotDraft('shot-1'))?.editorTabId).toBe(99)
-    expect((await getScreenshotDraftForEditorTab(99))?.id).toBe('shot-1')
-    await deleteScreenshotDraft('shot-1')
+    expect(await getScreenshotDraft('shot-1')).toBeDefined()
+    await saveScreenshotDraft({ ...draft('shot-2'), sourceTabId: 8 })
+    await clearScreenshotDraftsForSourceTab(7)
     expect(await getScreenshotDraft('shot-1')).toBeUndefined()
+    expect(await getScreenshotDraft('shot-2')).toBeDefined()
+    await deleteScreenshotDraft('shot-2')
+    expect(await getScreenshotDraft('shot-2')).toBeUndefined()
   })
 
   it('rejects a draft whose image is not a bounded data URL', async () => {

@@ -97,8 +97,8 @@ import { deliverToContentScript } from './content-script-delivery'
 import { handlePickerMessage } from './picker-bridge'
 import {
   clearPickedForTab,
-  deleteScreenshotDraft,
-  getScreenshotDraftForEditorTab,
+  clearScreenshotDraftsForSourceTab,
+  getPickedBatch,
 } from './element-selection-store'
 import {
   startRecording,
@@ -856,12 +856,11 @@ function recordStep(
 // cold-start reconciliation below.
 void trimOutboxToBudget().catch(() => undefined)
 
-/** Drops marked batches for closed tabs and drafts for closed editor tabs. */
+/** Drops marked batches and screenshot drafts for a closed tab. */
 function initPickerContextLifecycle(): void {
   chrome.tabs.onRemoved.addListener((tabId) => {
     void (async () => {
-      const draft = await getScreenshotDraftForEditorTab(tabId).catch(() => undefined)
-      if (draft) await deleteScreenshotDraft(draft.id).catch(() => {})
+      await clearScreenshotDraftsForSourceTab(tabId).catch(() => {})
       await clearPickedForTab(tabId).catch(() => {})
     })()
   })
@@ -1229,17 +1228,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // folder, so the worker answers the toggle state (the floating.status
     // contract). No click gesture depends on this reply.
     const windowId = sender?.tab?.windowId
+    const tabId = sender?.tab?.id
+    const tabUrl = sender?.tab?.url
     void Promise.all([
       getSettings(),
       typeof windowId === 'number' ? getPickerButtonPos(windowId) : Promise.resolve(undefined),
+      typeof tabId === 'number' ? getPickedBatch(tabId) : Promise.resolve(undefined),
     ])
-      .then(([settings, position]) => {
+      .then(([settings, position, batch]) => {
+        const marks =
+          batch && (tabUrl === undefined || batch.url === tabUrl) ? batch.elements : undefined
         sendResponse({
           enabled: settings.elementPickerEnabled,
           locale: pickerLocale(settings.locale),
           format: settings.elementPickerFormat,
           selectOnly: settings.elementPickerSelectOnly,
           ...(position ? { position } : {}),
+          ...(marks && marks.length > 0 ? { marks } : {}),
         })
       })
       .catch(() =>

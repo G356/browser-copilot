@@ -27,14 +27,20 @@ import type {
   ElementPickerControl,
   ElementPickerLauncherMessage,
   ElementPickerStatusResponse,
+  ElementPickerTabControl,
+  PickedElement,
 } from '../lib/messages'
 import { avoidOverlap, clampBox, type Box } from '../lib/floating-layout'
+import { closeAnnotatorOverlay, openAnnotatorOverlay } from '../annotator/overlay'
 import { startPicker } from './element-picker'
-import pickerUiCss from '../ui/design-system.css?inline'
+import { createPickerMarksLayer } from './picker-marks-layer'
+import rawPickerUiCss from '../ui/design-system.css?inline'
 
 const HOST_ID = 'bc-element-picker-launcher'
 const FLOATING_HOST_ID = 'browser-copilot-floating-host'
 const PICKER_ID = 'element-picker'
+/** DOM host id; PICKER_ID is the session id passed to startPicker. */
+const PICKER_HOST_ID = 'bc-element-picker'
 const EDGE = 16
 const BUTTON_SIZE = 40
 /** Pointer travel below which a press is a click, not a drag. */
@@ -49,6 +55,14 @@ let locale: PickerLocale = 'en'
 let copyFormat: CopyFormat = 'html'
 let selectOnly = false
 let enabled = false
+/** Tailwind CSS scoped for a shadow root; the picker/overlay/layer share it. */
+const pickerUiCss = rawPickerUiCss.replace(/:root\b/g, ':host')
+
+let marks: PickedElement[] = []
+/** The picker host controls whether the persistent annotations layer shows. */
+let pickerOpen = false
+/** The screenshot overlay covers the page; hide persistent marks while it is open. */
+let overlayOpen = false
 
 // --- instance ownership -------------------------------------------------------
 // A reinjected copy takes over the DOM its dead predecessor left behind: that
@@ -69,6 +83,74 @@ let dragOrigin: Box | null = null
 let dragged = false
 /** The crosshair's own position: center in viewport percentages. */
 let currentPos: { x: number; y: number } | null = null
+
+// A stale overlay host from a previous content-script injection would keep
+// showing over the page; drop it before wiring the new instance.
+closeAnnotatorOverlay()
+
+const marksLayer = createPickerMarksLayer({
+  uiCss: pickerUiCss,
+  getLocale: () => locale,
+  onEdit: (label) => openResumePicker(label),
+})
+
+function renderMarksLayer(): void {
+  if (enabled && marks.length > 0 && !pickerOpen && !overlayOpen) marksLayer.show()
+  else marksLayer.hide()
+}
+
+/** Reopen the picker on the tab's saved marks, optionally focusing one note. */
+function openResumePicker(focusNote?: number): void {
+  if (!enabled || document.getElementById(PICKER_HOST_ID)) return
+  pickerOpen = true
+  renderMarksLayer()
+  void startPicker({
+    pickerId: PICKER_ID,
+    mode: 'copy',
+    copyFormat,
+    locale,
+    selectOnly: true,
+    uiCss: pickerUiCss,
+    resume: true,
+    ...(typeof focusNote === 'number' ? { focusNote } : {}),
+  }).catch(() => {
+    pickerOpen = false
+    renderMarksLayer()
+  })
+}
+
+/** Mount the screenshot editor over this tab, from a draft the worker owns. */
+function openOverlayForDraft(draftId: string): { ok: boolean; error?: string } {
+  overlayOpen = true
+  renderMarksLayer()
+  try {
+    openAnnotatorOverlay(draftId, pickerUiCss, {
+      onClose: () => {
+        overlayOpen = false
+        renderMarksLayer()
+      },
+    })
+    return { ok: true }
+  } catch (error) {
+    overlayOpen = false
+    renderMarksLayer()
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'The screenshot overlay could not open.',
+    }
+  }
+}
+
+// The picker host is added/removed directly under <html>. Watching that one
+// boundary keeps the persistent layer hidden while any picker session is open,
+// including pickers started by the workflow editor rather than this launcher.
+new MutationObserver(() => {
+  const open = document.getElementById(PICKER_HOST_ID) !== null
+  if (open !== pickerOpen) {
+    pickerOpen = open
+    renderMarksLayer()
+  }
+}).observe(document.documentElement, { childList: true })
 
 function copyFormatOf(value: unknown): CopyFormat {
   return value === 'selector' || value === 'text' ? value : 'html'
@@ -227,7 +309,9 @@ function createHost(): HTMLElement {
       // clear it, so restoring before `startPicker` was too early.
       const previous = focusBeforePress
       if (previous) {
-        if (document.getElementById(PICKER_ID)) return
+        if (document.getElementById(PICKER_HOST_ID)) return
+        pickerOpen = true
+        renderMarksLayer()
         void startPicker({
           pickerId: PICKER_ID,
           mode: 'copy',
@@ -235,6 +319,9 @@ function createHost(): HTMLElement {
           locale,
           selectOnly,
           uiCss: pickerUiCss,
+        }).catch(() => {
+          pickerOpen = false
+          renderMarksLayer()
         })
         restoreFocusSoon(previous)
       }
@@ -371,26 +458,48 @@ void chrome.runtime
     locale = status?.locale === 'zh' ? 'zh' : 'en'
     copyFormat = copyFormatOf(status?.format)
     selectOnly = status?.selectOnly === true
+    marks = Array.isArray(status?.marks) ? status.marks : []
+    marksLayer.setMarks(marks)
     const position = status?.position
     if (position && typeof position.x === 'number' && typeof position.y === 'number') {
       currentPos = position
     }
     enabled = status?.enabled === true
     if (enabled) mount()
+    renderMarksLayer()
   })
   .catch(() => {})
 
 chrome.runtime.onMessage.addListener(
   (message: unknown, _sender, sendResponse: (response?: unknown) => void) => {
     if (!isActiveInstance()) return
-    const msg = message as Partial<ElementPickerControl> | undefined
-    if (msg?.type !== 'elementPicker.set') return
-    locale = msg.locale === 'zh' ? 'zh' : 'en'
-    copyFormat = copyFormatOf(msg.format)
-    selectOnly = msg.selectOnly === true
-    enabled = msg.enabled === true
-    if (enabled) mount()
-    else unmount()
-    sendResponse({ ok: true })
+    const msg = message as Partial<ElementPickerTabControl> | undefined
+    if (!msg || typeof msg.type !== 'string') return
+    if (msg.type === 'elementPicker.set') {
+      const control = msg as ElementPickerControl
+      locale = control.locale === 'zh' ? 'zh' : 'en'
+      copyFormat = copyFormatOf(control.format)
+      selectOnly = control.selectOnly === true
+      enabled = control.enabled === true
+      if (enabled) mount()
+      else unmount()
+      renderMarksLayer()
+      sendResponse({ ok: true })
+      return
+    }
+    if (msg.type === 'elementPicker.marks') {
+      marks = Array.isArray(msg.marks) ? msg.marks : []
+      marksLayer.setMarks(marks)
+      renderMarksLayer()
+      sendResponse({ ok: true })
+      return
+    }
+    if (msg.type === 'annotator.open') {
+      const draftId = typeof msg.draftId === 'string' ? msg.draftId : ''
+      sendResponse(
+        draftId ? openOverlayForDraft(draftId) : { ok: false, error: 'Missing draft id.' },
+      )
+      return
+    }
   },
 )

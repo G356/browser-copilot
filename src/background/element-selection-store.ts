@@ -225,6 +225,7 @@ export function sanitizePickedBatch(raw: unknown, now = Date.now()): PickedBatch
     updatedAt,
     elements,
     ...(screenshot ? { screenshot } : {}),
+    ...(screenshot && raw.screenshotStale === true ? { screenshotStale: true } : {}),
   }
 }
 
@@ -299,7 +300,11 @@ export function rememberPickedElement(tabId: number, raw: unknown): Promise<void
 }
 
 /** Replaces this tab's record with a marked batch; an empty batch clears it. */
-export function rememberPickedBatch(tabId: number, raw: unknown): Promise<void> {
+export function rememberPickedBatch(
+  tabId: number,
+  raw: unknown,
+  options?: { preserveScreenshot?: boolean },
+): Promise<void> {
   if (!Number.isInteger(tabId) || !storageAvailable()) return Promise.resolve()
   const batch = sanitizePickedBatch(raw)
   writeQueue = writeQueue
@@ -307,7 +312,24 @@ export function rememberPickedBatch(tabId: number, raw: unknown): Promise<void> 
     .then(async () => {
       const all = await readAll()
       if (batch) {
-        all[String(tabId)] = batch
+        const existing = all[String(tabId)]
+        // Editing marks from the persistent layer keeps the last screenshot so
+        // the assistant does not lose it, but marks it stale: its numbered
+        // boxes and callouts describe the earlier revision.
+        if (
+          options?.preserveScreenshot === true &&
+          !batch.screenshot &&
+          isBatchRecord(existing) &&
+          existing.screenshot
+        ) {
+          all[String(tabId)] = {
+            ...batch,
+            screenshot: existing.screenshot,
+            screenshotStale: true,
+          }
+        } else {
+          all[String(tabId)] = batch
+        }
         trimScreenshotBudget(all, String(tabId))
       } else {
         delete all[String(tabId)]
@@ -363,6 +385,7 @@ export function savePickedScreenshot(
           ...current,
           elements: elements.length > 0 ? elements : current.elements,
           screenshot,
+          screenshotStale: undefined,
           updatedAt: Date.now(),
         }
       }
@@ -455,9 +478,9 @@ export function clearPickedForTab(tabId: number): Promise<void> {
   return writeQueue
 }
 
-// --- Temporary screenshot-editor drafts ------------------------------------
+// --- Screenshot-editor overlay drafts ---------------------------------------
 
-/** Validates the input to the temporary editor; `undefined` when unusable. */
+/** Validates the input to the screenshot editor overlay; `undefined` when unusable. */
 export function sanitizeScreenshotDraft(
   raw: unknown,
   now = Date.now(),
@@ -496,7 +519,6 @@ export function sanitizeScreenshotDraft(
         .map((entry) => sanitizePickedElement(entry, now))
         .filter((entry): entry is PickedElement => entry !== undefined)
     : []
-  const editorTabId = finiteNumber(raw.editorTabId)
   return {
     id,
     batchId,
@@ -504,7 +526,6 @@ export function sanitizeScreenshotDraft(
     sourceWindowId,
     sourceUrl,
     sourceTitle,
-    ...(editorTabId !== undefined && Number.isInteger(editorTabId) ? { editorTabId } : {}),
     locale: raw.locale === 'zh' ? 'zh' : 'en',
     createdAt: finiteNumber(raw.createdAt) ?? now,
     image: { dataUrl: parsed.dataUrl, width, height, mimeType: parsed.mimeType },
@@ -545,20 +566,6 @@ export async function getScreenshotDraft(
   return drafts[draftId]
 }
 
-export function setScreenshotDraftEditor(draftId: string, editorTabId: number): Promise<void> {
-  if (!draftId || !Number.isInteger(editorTabId) || !storageAvailable()) return Promise.resolve()
-  writeQueue = writeQueue
-    .catch(() => {})
-    .then(async () => {
-      const drafts = await readDrafts()
-      const draft = drafts[draftId]
-      if (!draft) return
-      drafts[draftId] = { ...draft, editorTabId }
-      await chrome.storage.session.set({ [DRAFTS_KEY]: drafts }).catch(() => {})
-    })
-  return writeQueue
-}
-
 export function deleteScreenshotDraft(draftId: string): Promise<void> {
   if (!draftId || !storageAvailable()) return Promise.resolve()
   writeQueue = writeQueue
@@ -572,13 +579,23 @@ export function deleteScreenshotDraft(draftId: string): Promise<void> {
   return writeQueue
 }
 
-/** Finds the draft whose temporary editor tab is closing. */
-export async function getScreenshotDraftForEditorTab(
-  editorTabId: number,
-): Promise<PickedScreenshotDraft | undefined> {
-  if (!Number.isInteger(editorTabId) || !storageAvailable()) return undefined
-  const drafts = await readDrafts()
-  return Object.values(drafts).find((draft) => draft.editorTabId === editorTabId)
+/** Drops drafts whose source tab went away, so abandoned captures do not linger. */
+export function clearScreenshotDraftsForSourceTab(sourceTabId: number): Promise<void> {
+  if (!Number.isInteger(sourceTabId) || !storageAvailable()) return Promise.resolve()
+  writeQueue = writeQueue
+    .catch(() => {})
+    .then(async () => {
+      const drafts = await readDrafts()
+      let changed = false
+      for (const [id, draft] of Object.entries(drafts)) {
+        if (draft.sourceTabId === sourceTabId) {
+          delete drafts[id]
+          changed = true
+        }
+      }
+      if (changed) await chrome.storage.session.set({ [DRAFTS_KEY]: drafts }).catch(() => {})
+    })
+  return writeQueue
 }
 
 /** Test helper: drops the pending write chain. */

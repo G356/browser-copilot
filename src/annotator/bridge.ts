@@ -1,5 +1,5 @@
 /**
- * Message bridge between the temporary annotator tab and the background worker.
+ * Message bridge between the screenshot editor overlay and the background worker.
  *
  * The worker owns the draft: the editor asks for it with `annotator.getDraft`,
  * commits with `annotator.save`, and discards with `annotator.cancel`. Every
@@ -23,9 +23,11 @@ export interface AnnotatorBridge {
   getDraft(draftId: string): Promise<AnnotatorDraftResult>
   save(draftId: string, save: PickedScreenshotSave): Promise<AnnotatorAck>
   cancel(draftId: string): Promise<AnnotatorAck>
+  /** Writes the flattened annotated image to the system clipboard. */
+  copyImage(dataUrl: string): Promise<AnnotatorAck>
 }
 
-/** Reads the draft id the background put in the tab URL (`?draftId=…`). */
+/** Reads the draft id handed to the editor (`?draftId=…`). */
 export function readDraftId(search: string): string | null {
   const value = new URLSearchParams(search).get('draftId')
   const trimmed = value?.trim() ?? ''
@@ -111,6 +113,26 @@ export const chromeAnnotatorBridge: AnnotatorBridge = {
   async cancel(draftId) {
     try {
       return parseAckResponse(await sendAnnotatorMessage({ type: 'annotator.cancel', draftId }))
+    } catch (error) {
+      return { ok: false, error: transportError(error) }
+    }
+  },
+  async copyImage(dataUrl) {
+    // The Clipboard API only exposes image writes to secure contexts, and this
+    // script runs in the page's context. The overlay warns before this path on
+    // HTTP; on HTTPS the browser accepts it while the click's activation holds.
+    if (
+      typeof navigator === 'undefined' ||
+      typeof navigator.clipboard?.write !== 'function' ||
+      typeof ClipboardItem === 'undefined'
+    ) {
+      return { ok: false, error: 'Image clipboard writing is unavailable in this browser.' }
+    }
+    try {
+      const blob = await (await fetch(dataUrl)).blob()
+      const mimeType = blob.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
+      await navigator.clipboard.write([new ClipboardItem({ [mimeType]: blob })])
+      return { ok: true }
     } catch (error) {
       return { ok: false, error: transportError(error) }
     }

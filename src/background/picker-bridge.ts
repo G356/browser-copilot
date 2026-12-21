@@ -32,7 +32,6 @@ import {
   rememberPickedElements,
   savePickedScreenshot,
   saveScreenshotDraft,
-  setScreenshotDraftEditor,
 } from './element-selection-store'
 import { captureVisiblePage } from './capture'
 import { prepareScreenshotImage } from './screenshot-image'
@@ -69,7 +68,7 @@ export type PickerHandleResult =
   | { handled: false }
   | {
       handled: true
-      response: { ok: boolean; error?: string; draft?: PickedScreenshotDraft }
+      response: { ok: boolean; error?: string; draft?: PickedScreenshotDraft; batch?: PickedBatch }
     }
 
 /** Inject the picker into the active http(s) tab. */
@@ -146,8 +145,9 @@ export async function handlePickerMessage(
     | PickerVerifyMessage
     | { type: 'picker:result' | 'picker:cancel' }
     | { type: 'picker:selection'; selection?: unknown; selections?: unknown }
-    | { type: 'picker:context'; batch?: unknown }
+    | { type: 'picker:context'; batch?: unknown; preserveScreenshot?: unknown }
     | { type: 'picker:clear'; batchId?: string }
+    | { type: 'picker:getContext' }
     | { type: 'picker:capture'; batchId?: string; viewport?: { width?: unknown; height?: unknown } }
     | { type: 'annotator.getDraft'; draftId?: string }
     | { type: 'annotator.save'; draftId?: string; save?: PickedScreenshotSave }
@@ -187,13 +187,19 @@ export async function handlePickerMessage(
       } else {
         await rememberPickedElement(senderTabId, msg.selection)
       }
+      // Copy-mode picks are not annotation marks; clear the persistent layer.
+      broadcastMarks(senderTabId, [])
     }
     return { handled: true, response: { ok: true } }
   }
 
   if (msg.type === 'picker:context') {
     if (typeof senderTabId === 'number') {
-      await rememberPickedBatch(senderTabId, msg.batch)
+      await rememberPickedBatch(senderTabId, msg.batch, {
+        preserveScreenshot: msg.preserveScreenshot === true,
+      })
+      const stored = await getPickedBatch(senderTabId)
+      broadcastMarks(senderTabId, stored?.elements ?? [])
     }
     return { handled: true, response: { ok: true } }
   }
@@ -201,8 +207,14 @@ export async function handlePickerMessage(
   if (msg.type === 'picker:clear') {
     if (typeof senderTabId === 'number') {
       await clearPickedBatch(senderTabId, typeof msg.batchId === 'string' ? msg.batchId : undefined)
+      broadcastMarks(senderTabId, [])
     }
     return { handled: true, response: { ok: true } }
+  }
+
+  if (msg.type === 'picker:getContext') {
+    const batch = typeof senderTabId === 'number' ? await getPickedBatch(senderTabId) : undefined
+    return { handled: true, response: { ok: true, ...(batch ? { batch } : {}) } }
   }
 
   if (msg.type === 'picker:capture') {
@@ -242,14 +254,16 @@ export async function handlePickerMessage(
         },
       }
     }
+    if (typeof draft.sourceTabId === 'number') {
+      const updated = await getPickedBatch(draft.sourceTabId)
+      broadcastMarks(draft.sourceTabId, updated?.elements ?? [])
+    }
     await deleteScreenshotDraft(draftId)
-    if (typeof senderTabId === 'number') closeTabSoon(senderTabId)
     return { handled: true, response: { ok: true } }
   }
 
   if (msg.type === 'annotator.cancel') {
     await deleteScreenshotDraft(typeof msg.draftId === 'string' ? msg.draftId : '')
-    if (typeof senderTabId === 'number') closeTabSoon(senderTabId)
     return { handled: true, response: { ok: true } }
   }
 
@@ -270,14 +284,45 @@ function newId(prefix: string): string {
   return `${prefix}-${uuid}`
 }
 
-function closeTabSoon(tabId: number): void {
-  setTimeout(() => {
-    void chrome.tabs.remove(tabId).catch(() => {})
-  }, 80)
+/** Push the tab's current marks to the page-level annotation layer. */
+function broadcastMarks(tabId: number, elements: PickedBatch['elements']): void {
+  if (typeof tabId !== 'number') return
+  void chrome.tabs
+    .sendMessage(tabId, { type: 'elementPicker.marks', marks: elements }, { frameId: 0 })
+    .catch(() => {
+      /* the page may have navigated or the overlay closed */
+    })
+}
+
+/** Ask the source tab's content script to mount the screenshot editor overlay. */
+async function openOverlay(
+  tabId: number,
+  draftId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const response = (await chrome.tabs.sendMessage(
+      tabId,
+      { type: 'annotator.open', draftId },
+      { frameId: 0 },
+    )) as { ok?: boolean; error?: string } | undefined
+    if (response?.ok !== true) {
+      return {
+        ok: false,
+        error: response?.error ?? 'The screenshot editor overlay did not open.',
+      }
+    }
+    return { ok: true }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return {
+      ok: false,
+      error: `Could not open the screenshot editor in this tab: ${message}. Reload the page and try again.`,
+    }
+  }
 }
 
 /**
- * Captures the source tab's visible viewport and opens the temporary editor.
+ * Captures the source tab's visible viewport and opens the editor overlay there.
  * The picker has already hidden its own UI; the worker verifies the tab is
  * still active before `captureVisibleTab` so a fast tab switch cannot put a
  * different page's pixels next to these marks.
@@ -327,6 +372,7 @@ async function captureAndOpenEditor(
     // A screenshot with no marks is a fresh context: a batch left from an
     // older picker session must not silently ride along in the editor.
     await clearPickedBatch(tab.id)
+    broadcastMarks(tab.id, [])
   }
   const batchId = batch?.batchId ?? (requestedBatchId || newId('batch'))
   const elements = batch?.elements ?? []
@@ -367,22 +413,10 @@ async function captureAndOpenEditor(
   const stored = await saveScreenshotDraft(draft)
   if (!stored) return { ok: false, error: 'Could not keep the screenshot draft for editing.' }
 
-  try {
-    const editorTab = await chrome.tabs.create({
-      windowId: tab.windowId,
-      index: typeof tab.index === 'number' ? tab.index + 1 : undefined,
-      active: true,
-      url: chrome.runtime.getURL(
-        `src/annotator/index.html?draftId=${encodeURIComponent(draft.id)}`,
-      ),
-    })
-    if (typeof editorTab.id === 'number') {
-      await setScreenshotDraftEditor(draft.id, editorTab.id)
-    }
-    return { ok: true }
-  } catch (error) {
+  const opened = await openOverlay(tab.id, draft.id)
+  if (!opened.ok) {
     await deleteScreenshotDraft(draft.id)
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, error: `Could not open the screenshot editor: ${message}` }
+    return { ok: false, error: opened.error ?? 'Could not open the screenshot editor.' }
   }
+  return { ok: true }
 }

@@ -85,7 +85,6 @@ export default defineConfig(({ mode }) => {
             new URL('src/workflow-editor/index.html', import.meta.url),
           ),
           offscreen: fileURLToPath(new URL('src/offscreen/index.html', import.meta.url)),
-          annotator: fileURLToPath(new URL('src/annotator/index.html', import.meta.url)),
         },
       },
     },

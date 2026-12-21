@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Interaction tests for the temporary screenshot annotator tab.
+ * Interaction tests for the screenshot annotator (standalone editor and in-page overlay).
  *
  * jsdom has no canvas rasterizer, so the 2D context and `toDataURL` are
  * stubbed with a recording object; the tests assert the real app wiring
@@ -189,6 +189,7 @@ interface Harness {
   getDraft: ReturnType<typeof vi.fn>
   save: ReturnType<typeof vi.fn>
   cancel: ReturnType<typeof vi.fn>
+  copyImage: ReturnType<typeof vi.fn>
   onClose: ReturnType<typeof vi.fn>
   container: HTMLDivElement
   root: Root
@@ -199,6 +200,7 @@ interface MountOptions {
   getDraftResult?: AnnotatorDraftResult | 'reject'
   saveResult?: AnnotatorAck
   cancelResult?: AnnotatorAck
+  copyResult?: AnnotatorAck
   search?: string
 }
 
@@ -218,7 +220,8 @@ async function mount(options: MountOptions = {}): Promise<Harness> {
   })
   const save = vi.fn(async (): Promise<AnnotatorAck> => options.saveResult ?? { ok: true })
   const cancel = vi.fn(async (): Promise<AnnotatorAck> => options.cancelResult ?? { ok: true })
-  const bridge: AnnotatorBridge = { getDraft, save, cancel }
+  const copyImage = vi.fn(async (): Promise<AnnotatorAck> => options.copyResult ?? { ok: true })
+  const bridge: AnnotatorBridge = { getDraft, save, cancel, copyImage }
   const onClose = vi.fn()
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -235,7 +238,7 @@ async function mount(options: MountOptions = {}): Promise<Harness> {
     )
   })
   await flush()
-  return { bridge, getDraft, save, cancel, onClose, container, root }
+  return { bridge, getDraft, save, cancel, copyImage, onClose, container, root }
 }
 
 function buttonByText(container: HTMLElement, text: string): HTMLButtonElement {
@@ -452,6 +455,46 @@ describe('crop stage', () => {
     await flush()
     expect(changed.cancel).toHaveBeenCalledWith('draft-1')
     expect(changed.onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('clipboard copy', () => {
+  it('copies the current flattened image without closing the editor', async () => {
+    const harness = await mount()
+    await click(buttonByText(harness.container, t.annotatorCopyImage))
+    await flush()
+
+    expect(harness.copyImage).toHaveBeenCalledWith(SAVED_PNG)
+    expect(harness.container.textContent).toContain(t.annotatorCopied)
+    expect(harness.onClose).not.toHaveBeenCalled()
+    expect(harness.save).not.toHaveBeenCalled()
+  })
+
+  it('explains the HTTPS requirement when image clipboard writing is unavailable', async () => {
+    const original = Object.getOwnPropertyDescriptor(window, 'isSecureContext')
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false })
+    try {
+      const harness = await mount()
+      await click(buttonByText(harness.container, t.annotatorCopyImage))
+      await flush()
+
+      expect(harness.copyImage).not.toHaveBeenCalled()
+      expect(harness.container.textContent).toContain(t.annotatorCopyInsecure)
+      expect(harness.onClose).not.toHaveBeenCalled()
+    } finally {
+      if (original) Object.defineProperty(window, 'isSecureContext', original)
+      else Reflect.deleteProperty(window, 'isSecureContext')
+    }
+  })
+
+  it('reports a refused clipboard write without discarding edits', async () => {
+    const harness = await mount({ copyResult: { ok: false, error: 'clipboard refused' } })
+    await click(buttonByText(harness.container, t.annotatorCopyImage))
+    await flush()
+
+    expect(harness.copyImage).toHaveBeenCalledTimes(1)
+    expect(harness.container.textContent).toContain(t.annotatorCopyFailed)
+    expect(harness.onClose).not.toHaveBeenCalled()
   })
 })
 

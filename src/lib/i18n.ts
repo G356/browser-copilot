@@ -1426,6 +1426,13 @@ export interface Messages {
   annotatorCanvasLabel: string
   annotatorTextInputPlaceholder: string
   annotatorTextInputHint: string
+  annotatorCopyImage: string
+  annotatorCopying: string
+  annotatorCopied: string
+  annotatorCopyFailed: string
+  annotatorCopyInsecure: string
+  elementPickerMarksAddNote: string
+  elementPickerMarksEditNote: string
 
   // Settings · history retention
   settingsHistoryRetentionTitle: string
@@ -3204,8 +3211,7 @@ const en: Messages = {
   settingsElementPickerFormatHtml: 'HTML (tags + text)',
 
   annotatorTitle: 'Annotate screenshot',
-  annotatorIntro:
-    'Frame the part to keep, then mark it up. What you save is available to connected MCP assistants as an image plus structured notes.',
+  annotatorIntro: 'Frame the part to keep, then mark it up.',
   annotatorCropTitle: 'Frame the screenshot',
   annotatorCropHint: 'Drag a rectangle to choose what to keep, or keep the full viewport.',
   annotatorUseFullViewport: 'Use full viewport',
@@ -3213,12 +3219,12 @@ const en: Messages = {
   annotatorCropTiny: 'Select a larger area (at least 32 × 32 pixels).',
   annotatorAnnotateTitle: 'Annotate',
   annotatorLoadFailed:
-    'This screenshot draft is no longer available. Close this tab and capture it again.',
-  annotatorSaving: 'Saving…',
-  annotatorSave: 'Save for MCP assistant',
+    'This screenshot draft is no longer available. Close this and capture it again.',
+  annotatorSaving: 'Finishing…',
+  annotatorSave: 'Done',
   annotatorCancel: 'Cancel',
   annotatorUnsavedConfirm: 'Discard this screenshot and its annotations?',
-  annotatorSaved: 'Saved. A connected MCP assistant can now read it.',
+  annotatorSaved: 'Saved.',
   annotatorSaveFailed: 'Could not save the screenshot. Your edits are still here — try again.',
   annotatorToolSelect: 'Select / move',
   annotatorToolText: 'Text',
@@ -3236,6 +3242,13 @@ const en: Messages = {
   annotatorCanvasLabel: 'Screenshot annotation canvas',
   annotatorTextInputPlaceholder: 'Write an annotation…',
   annotatorTextInputHint: 'Enter saves · Shift+Enter adds a line break · Esc cancels',
+  annotatorCopyImage: 'Copy image',
+  annotatorCopying: 'Copying…',
+  annotatorCopied: 'Image copied — paste it into your assistant.',
+  annotatorCopyFailed: 'Could not copy the image.',
+  annotatorCopyInsecure: 'Copying an image needs an HTTPS page; MCP reading still works here.',
+  elementPickerMarksAddNote: 'Add note',
+  elementPickerMarksEditNote: 'Edit note',
 
   settingsHistoryRetentionTitle: 'History retention',
   settingsHistoryRetentionHint:
@@ -4958,20 +4971,19 @@ const zhCN: Messages = {
   settingsElementPickerFormatHtml: 'HTML（标签 + 文本）',
 
   annotatorTitle: '标注截图',
-  annotatorIntro:
-    '框选要保留的区域，然后添加标注。保存后，已连接的 MCP 助手可直接把图片和结构化说明一起读走。',
+  annotatorIntro: '框选要保留的区域，然后添加标注。',
   annotatorCropTitle: '框选截图区域',
   annotatorCropHint: '拖动矩形决定保留范围，也可以直接保留整个视口。',
   annotatorUseFullViewport: '使用整个视口',
   annotatorCropApply: '下一步：添加标注',
   annotatorCropTiny: '请框选更大的区域（至少 32 × 32 像素）。',
   annotatorAnnotateTitle: '添加标注',
-  annotatorLoadFailed: '这张截图草稿已失效。请关闭标签页并重新截图。',
-  annotatorSaving: '保存中…',
-  annotatorSave: '保存给 MCP 助手',
+  annotatorLoadFailed: '这张截图草稿已失效。请关闭后重新截图。',
+  annotatorSaving: '完成中…',
+  annotatorSave: '完成',
   annotatorCancel: '取消',
   annotatorUnsavedConfirm: '放弃这张截图和上面的标注吗？',
-  annotatorSaved: '已保存，已连接的 MCP 助手现在可以读取。',
+  annotatorSaved: '已保存。',
   annotatorSaveFailed: '截图保存失败，编辑内容还在，请重试。',
   annotatorToolSelect: '选择 / 移动',
   annotatorToolText: '文字',
@@ -4989,6 +5001,13 @@ const zhCN: Messages = {
   annotatorCanvasLabel: '截图标注画布',
   annotatorTextInputPlaceholder: '写下批注…',
   annotatorTextInputHint: 'Enter 保存 · Shift+Enter 换行 · Esc 取消',
+  annotatorCopyImage: '复制图片',
+  annotatorCopying: '复制中…',
+  annotatorCopied: '图片已复制，可粘贴到 AI 助手。',
+  annotatorCopyFailed: '图片复制失败。',
+  annotatorCopyInsecure: '复制图片需要 HTTPS 页面；此页面仍可通过 MCP 读取。',
+  elementPickerMarksAddNote: '加批注',
+  elementPickerMarksEditNote: '编辑批注',
 
   settingsHistoryRetentionTitle: '历史记录保留上限',
   settingsHistoryRetentionHint:

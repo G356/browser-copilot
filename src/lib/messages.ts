@@ -1332,6 +1332,22 @@ export type ElementPickerControl = {
   selectOnly: boolean
 }
 
+/** Worker → launcher: the tab's latest marked elements (notes included). */
+export interface ElementPickerMarksUpdate {
+  type: 'elementPicker.marks'
+  marks: PickedElement[]
+}
+
+/** Worker → launcher: show the screenshot editor as an overlay in this tab. */
+export interface AnnotatorOpenControl {
+  type: 'annotator.open'
+  draftId: string
+}
+
+/** Every worker → launcher message the content script handles. */
+export type ElementPickerTabControl =
+  ElementPickerControl | ElementPickerMarksUpdate | AnnotatorOpenControl
+
 /** Reply to `elementPicker.status`. */
 export interface ElementPickerStatusResponse {
   enabled: boolean
@@ -1340,6 +1356,8 @@ export interface ElementPickerStatusResponse {
   selectOnly: boolean
   /** Saved crosshair position (center, viewport percentages), when dragged before. */
   position?: { x: number; y: number }
+  /** Latest marks for this tab, when they still belong to the current URL. */
+  marks?: PickedElement[]
 }
 
 /**
@@ -1409,6 +1427,8 @@ export interface PickedBatch {
   updatedAt: number
   elements: PickedElement[]
   screenshot?: PickedScreenshot
+  /** The screenshot was kept when the marks/notes changed; it predates them. */
+  screenshotStale?: boolean
 }
 
 /**
@@ -1423,7 +1443,6 @@ export interface PickedScreenshotDraft {
   sourceWindowId: number
   sourceUrl: string
   sourceTitle: string
-  editorTabId?: number
   locale: 'en' | 'zh'
   createdAt: number
   image: { dataUrl: string; width: number; height: number; mimeType: 'image/png' | 'image/jpeg' }

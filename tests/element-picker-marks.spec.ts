@@ -5,7 +5,7 @@
  * request. These are the paths external MCP assistants ultimately read.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { startPicker } from '../src/inpage/element-picker'
+import { startPicker, type PickerArgs } from '../src/inpage/element-picker'
 
 const PAGE = `
   <div id="shop">
@@ -16,6 +16,8 @@ const PAGE = `
 
 let sent: Record<string, unknown>[] = []
 let captureReply: { ok?: boolean; error?: string } | undefined
+let contextReply:
+  { ok?: boolean; batch?: { batchId?: string; url?: string; elements?: unknown[] } } | undefined
 
 beforeAll(() => {
   ;(globalThis as unknown as { chrome: unknown }).chrome = {
@@ -23,6 +25,7 @@ beforeAll(() => {
       sendMessage: (message: Record<string, unknown>) => {
         sent.push(message)
         if (message.type === 'picker:capture') return Promise.resolve(captureReply)
+        if (message.type === 'picker:getContext') return Promise.resolve(contextReply)
         return Promise.resolve({ ok: true })
       },
     },
@@ -34,8 +37,8 @@ beforeAll(() => {
   }
 })
 
-async function mount(): Promise<void> {
-  await startPicker({ pickerId: 'm1', mode: 'copy' })
+async function mount(args: Partial<PickerArgs> = {}): Promise<void> {
+  await startPicker({ pickerId: 'm1', mode: 'copy', ...args })
 }
 const shadow = () => document.getElementById('bc-element-picker')?.shadowRoot
 const buttonByAct = (act: string) =>
@@ -105,6 +108,7 @@ beforeEach(() => {
   document.body.innerHTML = PAGE
   sent = []
   captureReply = undefined
+  contextReply = undefined
 })
 
 afterEach(() => {
@@ -208,6 +212,46 @@ describe('element picker: mark mode, notes and marquee', () => {
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(shadow()?.querySelector('textarea')).toBeNull()
     expect(batches().at(-1)?.elements[0]?.annotation).toBe('')
+  })
+
+  it('resumes saved marks and opens the clicked note editor', async () => {
+    contextReply = {
+      ok: true,
+      batch: {
+        batchId: 'batch-saved',
+        url: location.href,
+        elements: [
+          {
+            selector: '#buy',
+            label: 1,
+            markId: 'mark-saved',
+            annotation: 'Old note',
+          },
+        ],
+      },
+    }
+    await mount({ resume: true, selectOnly: true, focusNote: 1 })
+    await flush()
+
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
+    expect(selectedBoxes()).toHaveLength(1)
+    expect(marks()).toHaveLength(1)
+    expect(marks()[0]?.textContent).toContain('Old note')
+    const textarea = shadow()?.querySelector('textarea') as HTMLTextAreaElement
+    expect(textarea).toBeDefined()
+    expect(textarea.value).toBe('Old note')
+
+    textarea.value = 'New note'
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, composed: true }),
+    )
+    await flush()
+
+    expect(batches().at(-1)).toMatchObject({
+      batchId: 'batch-saved',
+      elements: [{ selector: '#buy', label: 1, markId: 'mark-saved', annotation: 'New note' }],
+    })
+    expect(document.getElementById('bc-element-picker')).not.toBeNull()
   })
 
   it('does not turn a page-background click into a mark', async () => {

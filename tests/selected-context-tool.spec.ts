@@ -132,6 +132,23 @@ describe('readSelectedContext', () => {
     expect(result).toMatchObject({ ok: false })
   })
 
+  it('keeps a previous screenshot but reports it stale after annotations are edited', async () => {
+    await rememberPickedBatch(1, validBatch(1, 'first note', true))
+    await rememberPickedBatch(
+      1,
+      { ...validBatch(1, 'revised note', false), elements: [element('#buy', 1, 'revised note')] },
+      { preserveScreenshot: true },
+    )
+
+    const result = await readSelectedContext({ windowId: 10 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.content.some((block) => block.type === 'image')).toBe(true)
+    const text = (result.content[0] as { text: string }).text
+    expect(text).toContain('revised note')
+    expect(text).toContain('"stale": true')
+  })
+
   it('flags a URL change as stale but still returns the feedback', async () => {
     await rememberPickedBatch(1, validBatch(1, 'old page', true))
     tabs[0]!.url = 'https://shop.test/checkout'

@@ -85,6 +85,13 @@ export interface PickerArgs {
    * root by the caller (a serialized function cannot import its own CSS).
    */
   uiCss?: string
+  /**
+   * Reopen on the tab's stored marks (edit mode) instead of an empty session.
+   * Used by the persistent page-annotation chips.
+   */
+  resume?: boolean
+  /** With `resume`: immediately open this mark's note editor (label). */
+  focusNote?: number
 }
 
 /** Entry signature used by chrome.scripting.executeScript({ func }). */
@@ -101,7 +108,34 @@ export const startPicker: PickerStart = async (args) => {
     locale = 'en',
     selectOnly = false,
     uiCss = '',
+    resume = false,
+    focusNote,
   } = args
+
+  // Fetch before building the UI so the resumed marks are in place on the very
+  // first paint. The background owns the batch; the page only gets the copy.
+  let resumedBatch:
+    | {
+        batchId?: string
+        url?: string
+        screenshot?: unknown
+        elements?: Array<{
+          selector?: unknown
+          label?: unknown
+          markId?: unknown
+          annotation?: unknown
+        }>
+      }
+    | undefined
+  if (resume) {
+    try {
+      const response = (await chrome.runtime.sendMessage({ type: 'picker:getContext' })) as
+        { ok?: boolean; batch?: typeof resumedBatch } | undefined
+      if (response?.ok && response.batch) resumedBatch = response.batch
+    } catch {
+      /* the picker still opens as an empty mark session */
+    }
+  }
 
   // --- styles (inlined so the serialized function is self-contained) --------
   const PICKER_STYLES = `
@@ -519,10 +553,7 @@ export const startPicker: PickerStart = async (args) => {
   // still win for the untouched card.
   if (uiCss) {
     const uiStyle = document.createElement('style')
-    // Design tokens are declared under `:root` in the shared stylesheet, but a
-    // shadow tree has no root element — scope the same declarations to :host
-    // so the utilities resolve inside the picker.
-    uiStyle.textContent = uiCss.replace(/:root\b/g, ':host')
+    uiStyle.textContent = uiCss
     root.appendChild(uiStyle)
   }
   const style = document.createElement('style')
@@ -651,6 +682,8 @@ export const startPicker: PickerStart = async (args) => {
   let markMode = mode === 'copy' && selectOnly
   /** Identity of the current marked batch; created with the first mark. */
   let batchId = ''
+  /** Editing recovered marks keeps their previous screenshot, marked stale. */
+  let preserveScreenshot = false
   let nextLabel = 1
   let activeNoteLabel: number | null = null
   let screenshotBusy = false
@@ -808,12 +841,17 @@ export const startPicker: PickerStart = async (args) => {
   function reportMarkBatch(): Promise<boolean> {
     const batch = markBatch()
     if (!batch) return Promise.resolve(true)
-    return sendSelectionAwait({ type: 'picker:context', batch })
+    return sendSelectionAwait({
+      type: 'picker:context',
+      batch,
+      ...(preserveScreenshot ? { preserveScreenshot: true } : {}),
+    })
   }
 
   function clearStoredContext(): Promise<boolean> {
     const previous = batchId
     batchId = ''
+    preserveScreenshot = false
     return sendSelectionAwait({
       type: 'picker:clear',
       ...(previous ? { batchId: previous } : {}),
@@ -1683,7 +1721,7 @@ export const startPicker: PickerStart = async (args) => {
 
   /**
    * Persist the current marks, hide all picker UI, and ask the worker to
-   * capture the source tab and open the temporary editor. Failure restores the
+   * capture the source tab and open the editor overlay. Failure restores the
    * picker so marks/notes are not stranded behind a closed overlay.
    */
   async function captureScreenshot(): Promise<void> {
@@ -1998,6 +2036,78 @@ export const startPicker: PickerStart = async (args) => {
     },
     true,
   )
+
+  /** Rebind stored marks by selector; unresolvable marks are skipped. */
+  function restoreSavedMarks(saved: NonNullable<typeof resumedBatch>): void {
+    if (saved.url && saved.url !== location.href) return
+    const rawElements = Array.isArray(saved.elements) ? saved.elements : []
+    interface Restorable {
+      el: Element
+      label: number
+      markId: string
+      note: string
+    }
+    const found: Restorable[] = []
+    for (const raw of rawElements) {
+      if (!raw || typeof raw.selector !== 'string' || !raw.selector) continue
+      let el: Element | undefined
+      try {
+        el = matchesOf(raw.selector, false).find((entry) => entry !== host && !host.contains(entry))
+      } catch {
+        el = undefined
+      }
+      if (!el) continue
+      const rawLabel =
+        typeof raw.label === 'number' && Number.isInteger(raw.label) && raw.label > 0
+          ? raw.label
+          : 0
+      found.push({
+        el,
+        label: rawLabel,
+        markId: typeof raw.markId === 'string' && raw.markId ? raw.markId : newMarkId('mark'),
+        note:
+          typeof raw.annotation === 'string'
+            ? raw.annotation.replace(/\r\n?/g, '\n').trim().slice(0, 1000)
+            : '',
+      })
+    }
+    if (found.length === 0) return
+
+    // Keep stored labels when unique; assign fresh ones only to collisions or
+    // legacy marks. nextLabel always continues above the whole set so new
+    // marks never reuse a visible number.
+    const used = new Set<number>()
+    let maxLabel = 0
+    for (const entry of found) {
+      if (entry.label > 0 && !used.has(entry.label)) {
+        used.add(entry.label)
+        maxLabel = Math.max(maxLabel, entry.label)
+      } else {
+        entry.label = 0
+      }
+    }
+    for (const entry of found) {
+      if (entry.label === 0) {
+        maxLabel += 1
+        entry.label = maxLabel
+        used.add(entry.label)
+      }
+    }
+    for (const entry of found.slice(0, MAX_SELECTED_ELEMENTS)) {
+      marks.push(entry)
+    }
+    nextLabel = maxLabel + 1
+    batchId = typeof saved.batchId === 'string' ? saved.batchId : batchId
+    preserveScreenshot = Boolean(saved.screenshot)
+    markMode = true
+    updateCommandBar()
+    rebuildMarks()
+    if (typeof focusNote === 'number' && marks.some((mark) => mark.label === focusNote)) {
+      openNoteEditor(focusNote)
+    }
+  }
+
+  if (resume && resumedBatch) restoreSavedMarks(resumedBatch)
 
   function cleanup() {
     document.removeEventListener('mousemove', onMove, true)

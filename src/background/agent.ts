@@ -3865,6 +3865,7 @@ export async function executeTool(
                 boxesShown: screenshot.boxesShown,
                 visibleLabels: screenshot.visibleLabels,
                 texts: screenshot.texts,
+                stale: batch?.screenshotStale === true,
               },
             }
           : {}),
