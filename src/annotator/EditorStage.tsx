@@ -10,8 +10,11 @@
  * boxes, element-note callouts and user annotations are drawn inside the crop
  * with the same renderer the export uses.
  *
- * After release the frame can still be dragged from empty space in select mode
- * and resized from eight handles. Crop coordinates stay in image pixels while
+ * After release the frame can still be dragged from empty space inside the
+ * selection in select mode, or from the dimmed area outside it in any tool, and
+ * resized from eight handles. Any existing annotation (pen, text, shape) can
+ * be dragged to a new position with every tool; the text tool distinguishes a
+ * click (edit) from a drag (move). Crop coordinates stay in image pixels while
  * annotations live in crop-relative pixels, matching `model.ts` and `render.ts`;
  * moving the crop origin rebases every annotation (and undo/redo snapshot) so
  * free annotations stay fixed on the screenshot.
@@ -131,8 +134,12 @@ type DragState =
       kind: 'move'
       id: string
       start: Point
+      startClient: Point
       original: EditorAnnotation
       preview: EditorAnnotation | null
+      moved: boolean
+      /** Text tool press on existing text: a plain click opens the editor. */
+      editOnClick: boolean
     }
   | { kind: 'draw'; tool: ShapeTool; start: Point; points: Point[] }
 
@@ -175,6 +182,8 @@ function isEditableKeyboardEvent(event: KeyboardEvent): boolean {
 }
 
 const HANDLE_SIZE = 10
+/** Annotation hit width in screen pixels, converted to crop pixels by the fit scale. */
+const HIT_SLOP_PX = 8
 const HANDLE_CURSORS: Record<CropHandle, string> = {
   n: 'cursor-ns-resize',
   s: 'cursor-ns-resize',
@@ -307,8 +316,6 @@ export function EditorStage({
       {
         scaleX: cropCanvas.width / Math.max(1, crop.width),
         scaleY: cropCanvas.height / Math.max(1, crop.height),
-        interactive: true,
-        selectedId: state.selectedId,
         hiddenAnnotationId: editing?.annotationId ?? null,
         hiddenElementIndex: editing?.elementIndex ?? null,
       },
@@ -323,7 +330,6 @@ export function EditorStage({
     overlays,
     previewAnnotations,
     state.boxesShown,
-    state.selectedId,
     editing?.annotationId,
     editing?.elementIndex,
   ])
@@ -701,34 +707,45 @@ export function EditorStage({
     }
     const { point, inside } = cropPointFromEvent(event)
     const measure = getMeasurer()
-    if (state.tool === 'select') {
-      if (!inside) {
+    if (!inside) {
+      if (state.tool === 'select' || state.tool === 'text') {
         dispatch({ type: 'select', id: null })
-        return
       }
-      const hit = hitTestAnnotation(state.annotations, point, { canvas: canvasSize, measure })
-      if (!hit) {
-        dispatch({ type: 'select', id: null })
-        // Empty space inside the selection: select mode drags the whole frame.
-        // A plain click never moves it because no pointermove applies a change.
-        beginCropDrag(event, 'move', null)
-        return
-      }
+      // Grabbing the dimmed area outside the selection drags the frame in any
+      // tool; a plain click never moves it because no pointermove applies.
+      beginCropDrag(event, 'move', null)
+      return
+    }
+    // Existing annotations are movable with every tool: a press on one starts
+    // a move drag instead of drawing or placing new content on top of it.
+    const hitTolerance = Math.max(8, HIT_SLOP_PX / fit.scale)
+    const hit = hitTestAnnotation(state.annotations, point, {
+      canvas: canvasSize,
+      measure,
+      tolerance: hitTolerance,
+    })
+    if (hit) {
       dispatch({ type: 'select', id: hit.id })
-      dragRef.current = { kind: 'move', id: hit.id, start: point, original: hit, preview: null }
+      dragRef.current = {
+        kind: 'move',
+        id: hit.id,
+        start: point,
+        startClient: { x: event.clientX, y: event.clientY },
+        original: hit,
+        preview: null,
+        moved: false,
+        editOnClick: state.tool === 'text' && hit.kind === 'text',
+      }
       capturePointer(canvas, event.pointerId)
       return
     }
-    if (!inside) {
-      if (state.tool === 'text') dispatch({ type: 'select', id: null })
+    if (state.tool === 'select') {
+      dispatch({ type: 'select', id: null })
+      // Empty space inside the selection: select mode drags the whole frame.
+      beginCropDrag(event, 'move', null)
       return
     }
     if (state.tool === 'text') {
-      const hit = hitTestAnnotation(state.annotations, point, { canvas: canvasSize, measure })
-      if (hit && hit.kind === 'text') {
-        beginEditingText(hit)
-        return
-      }
       const callout = state.boxesShown
         ? hitTestElementCallout(buildElementCallouts(overlays, canvasSize, measure), point)
         : null
@@ -773,16 +790,24 @@ export function EditorStage({
     }
     const drag = dragRef.current
     if (!drag) return
-    const point = cropPointFromEvent(event).point
     if (drag.kind === 'move') {
+      if (
+        !drag.moved &&
+        Math.hypot(event.clientX - drag.startClient.x, event.clientY - drag.startClient.y) <
+          DRAG_THRESHOLD_PX
+      ) {
+        return
+      }
+      drag.moved = true
+      const point = cropPointFromEvent(event).point
       const dx = point.x - drag.start.x
       const dy = point.y - drag.start.y
-      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return
       const moved = translateAnnotation(drag.original, dx, dy, canvasSize, getMeasurer())
       drag.preview = moved
       setMovePreview(moved)
       return
     }
+    const point = cropPointFromEvent(event).point
     if (drag.tool === 'pen') {
       const last = drag.points[drag.points.length - 1]
       if (!last || distance(last, point) >= 2) drag.points.push(point)
@@ -823,6 +848,12 @@ export function EditorStage({
     dragRef.current = null
     if (drag.kind === 'move') {
       setMovePreview(null)
+      if (!drag.moved) {
+        if (drag.editOnClick && drag.original.kind === 'text') {
+          beginEditingText(drag.original)
+        }
+        return
+      }
       if (drag.preview && JSON.stringify(drag.preview) !== JSON.stringify(drag.original)) {
         dispatch({ type: 'replace', annotation: drag.preview })
       }

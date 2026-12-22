@@ -699,9 +699,7 @@ export function hitTestAnnotation(
       continue
     }
     const bounds = annotationBounds(annotation, options.canvas, options.measure)
-    const hitBounds =
-      annotation.kind === 'text' ? expandBounds(bounds, 2) : expandBounds(bounds, tolerance)
-    if (pointInBounds(point, hitBounds)) return annotation
+    if (pointInBounds(point, expandBounds(bounds, tolerance))) return annotation
   }
   return null
 }

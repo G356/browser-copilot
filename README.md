@@ -440,17 +440,23 @@ synced, not encrypted) — use a local model if that's unacceptable.
   window change). Drag to select an area (the rest dims), or click for the full
   page, and the floating toolbar appears under the selection so you can annotate
   immediately — rectangle, ellipse, arrow, pen or text, with stroke width/colour
-  controls for shapes and colour for text, plus undo. After release, drag the
-  frame from empty space to move it or drag any of its eight handles to resize
-  it; annotations stay fixed to the screenshot. **Download** saves the image
-  locally; **✓** copies the flattened annotated PNG to the clipboard and commits
-  the screenshot to this browser session in one action. **Pin to page** instead
-  saves the screenshot to MCP without copying and leaves a draggable preview at
-  the screenshot's original size and aspect ratio (click to enlarge, close to
-  dismiss); one preview at a time, and a refresh removes it while the saved
-  screenshot stays readable through MCP. Clipboard writes only work on secure
-  pages (HTTPS); on an HTTP page the screenshot is still available to MCP and
-  the overlay offers Download/Close. There is no separate save-for-MCP step.
+  controls for shapes and colour for text, plus undo. Lines are drawn as plain
+  colour with no outline, and no dashed selection box is drawn around
+  annotations. Any existing annotation (pen stroke, text or shape) can be
+  dragged to a new position with whichever tool is active; the text tool still
+  opens the editor on a plain click on existing text. After release, drag the
+  frame from empty space inside the selection in select mode, or from the
+  dimmed area outside it with any tool, or drag any of its eight handles to
+  resize it; annotations stay fixed to the screenshot. **Download** saves the
+  image locally; **✓** copies the flattened annotated PNG to the clipboard and
+  commits the screenshot to this browser session in one action. **Pin to page**
+  instead saves the screenshot to MCP without copying and leaves a draggable
+  preview at the screenshot's natural pixel size (never scaled down, even when
+  it is larger than the viewport; click to enlarge, close to dismiss); one
+  preview at a time, and a refresh removes it while the saved screenshot stays
+  readable through MCP. Clipboard writes only work on secure pages (HTTPS); on
+  an HTTP page the screenshot is still available to MCP and the overlay offers
+  Download/Close. There is no separate save-for-MCP step.
   This first pass covers Feishu's core annotation tools; its label, mosaic, OCR
   and desktop-only capture features are not included. A connected MCP client can
   call `read_selected_context` to receive the latest picked elements as text

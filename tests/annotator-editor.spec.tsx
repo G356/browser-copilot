@@ -65,12 +65,16 @@ interface FakeCanvas {
   recorded: RecordedWrite[]
   calls: string[]
   rects: number[][]
+  texts: { text: string; x: number; y: number }[]
+  pathPoints: { x: number; y: number }[]
 }
 
 function makeFakeCanvas(): FakeCanvas {
   const recorded: RecordedWrite[] = []
   const calls: string[] = []
   const rects: number[][] = []
+  const texts: { text: string; x: number; y: number }[] = []
+  const pathPoints: { x: number; y: number }[] = []
   const context: Record<string, unknown> = {}
   for (const name of [
     'save',
@@ -100,6 +104,18 @@ function makeFakeCanvas(): FakeCanvas {
     calls.push('strokeRect')
     rects.push(args as number[])
   }
+  context.fillText = (...args: unknown[]) => {
+    calls.push('fillText')
+    texts.push({ text: String(args[0]), x: Number(args[1]), y: Number(args[2]) })
+  }
+  context.moveTo = (...args: unknown[]) => {
+    calls.push('moveTo')
+    pathPoints.push({ x: Number(args[0]), y: Number(args[1]) })
+  }
+  context.lineTo = (...args: unknown[]) => {
+    calls.push('lineTo')
+    pathPoints.push({ x: Number(args[0]), y: Number(args[1]) })
+  }
   context.measureText = (text: string) => ({ width: Array.from(text).length * 10 })
   for (const prop of [
     'strokeStyle',
@@ -123,7 +139,14 @@ function makeFakeCanvas(): FakeCanvas {
       configurable: true,
     })
   }
-  return { context: context as unknown as CanvasRenderingContext2D, recorded, calls, rects }
+  return {
+    context: context as unknown as CanvasRenderingContext2D,
+    recorded,
+    calls,
+    rects,
+    texts,
+    pathPoints,
+  }
 }
 
 function makeRect(width: number, height: number): DOMRect {
@@ -1384,6 +1407,69 @@ describe('moving annotations', () => {
       ),
     ).toBe(true)
   })
+
+  it('moves a pen stroke with the pen tool still active instead of drawing a new one', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolPen)
+    await dragOn(canvas, { x: 100, y: 100 }, { x: 200, y: 200 })
+
+    // Pen tool stays active: dragging from the stroke moves it (+30,+20).
+    fakeCanvas.pathPoints.length = 0
+    await dragOn(canvas, { x: 150, y: 150 }, { x: 180, y: 170 })
+    expect(fakeCanvas.pathPoints).toContainEqual({ x: 230, y: 220 })
+
+    // The move replaced the existing stroke (one add in history), not added another.
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', ctrlKey: true })
+    })
+    fakeCanvas.pathPoints.length = 0
+    await act(async () => {
+      dispatchWindowKey({ key: 'z', ctrlKey: true, shiftKey: true })
+    })
+    expect(fakeCanvas.pathPoints).toContainEqual({ x: 230, y: 220 })
+  })
+
+  it('moves an existing rectangle with the rectangle tool still active', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 200 })
+
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 200, y: 150 }, { x: 250, y: 180 })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 150 && rect[1] === 130 && rect[2] === 200 && rect[3] === 100,
+      ),
+    ).toBe(true)
+  })
+
+  it('moves text by dragging and edits it on a plain click with the text tool', async () => {
+    const harness = await mount()
+    await selectFullPage(harness)
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolText)
+    await act(async () => {
+      firePointer(canvas, 'pointerdown', 80, 90)
+    })
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Move me')
+    await pressKey(editor, 'Enter')
+
+    // Text tool stays active: dragging the text moves it (+40,+30) without
+    // reopening the editor.
+    fakeCanvas.texts.length = 0
+    await dragOn(canvas, { x: 90, y: 100 }, { x: 130, y: 130 })
+    expect(inlineTextEditor(harness.container)).toBeNull()
+    expect(fakeCanvas.texts).toContainEqual({ text: 'Move me', x: 129, y: 144 })
+
+    // A plain click on the moved text still opens the inline editor.
+    await clickCanvas(canvas, 130, 130)
+    expect(inlineTextEditor(harness.container)?.value).toBe('Move me')
+  })
 })
 
 // --- More confirm edge cases -------------------------------------------------
@@ -1500,14 +1586,13 @@ describe('crop frame move and resize', () => {
     await dragOn(canvas, { x: 120, y: 120 }, { x: 200, y: 170 })
     await clickTool(harness, t.annotatorToolRect)
 
-    // Plain click on empty space inside the selection: deselect, no frame move.
-    fakeCanvas.rects.length = 0
+    // Plain click on empty space inside the selection: deselect (Delete no
+    // longer removes the rect) and no frame move.
     await clickCanvas(canvas, 260, 220)
-    expect(
-      fakeCanvas.rects.some(
-        (rect) => rect[0] === 20 && rect[1] === 20 && rect[2] === 80 && rect[3] === 50,
-      ),
-    ).toBe(true)
+    expect(harness.container.textContent).toContain('200 × 150')
+    await act(async () => {
+      dispatchWindowKey({ key: 'Delete' })
+    })
 
     // Dragging from inside the rectangle moves the annotation only (+20,+20).
     fakeCanvas.rects.length = 0
@@ -1519,6 +1604,19 @@ describe('crop frame move and resize', () => {
     ).toBe(true)
     await confirmClick(harness)
     expect(lastSave(harness).screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
+  })
+
+  it('moves the crop frame from the dimmed area while a drawing tool is active', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolPen)
+
+    // Outside the selection the dimmed backdrop drags the frame (+30,+20).
+    await dragOn(canvas, { x: 50, y: 50 }, { x: 80, y: 70 })
+    expect(harness.container.textContent).toContain('200 × 150')
+    await confirmClick(harness)
+    expect(lastSave(harness).screenshot.crop).toEqual({ x: 130, y: 120, width: 200, height: 150 })
   })
 
   it('resizes from a handle even while a drawing tool is active and enforces the 32px minimum', async () => {

@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed — Pinned screenshot keeps its natural pixel size
+
+The pinned screenshot preview no longer applies a viewport width/height cap or
+lets the card's flex layout shrink the image: the card wraps the image at its
+natural pixel size (`max-h-none max-w-none shrink-0`), so a capture whose
+natural size exceeds the CSS viewport (for example a Retina capture) is no
+longer scaled down. The card stays inside the viewport when it fits and may
+overflow it otherwise while remaining draggable from edge to edge; the enlarged
+preview also shows the image at natural size and scrolls when larger than the
+viewport.
+
+### Changed — Screenshot annotations are plain strokes and draggable with any tool
+
+Free annotations in the screenshot editor are drawn as plain coloured strokes
+without the white outline underlay (arrows, rectangles, ellipses and pens,
+including single-point pen dots), and text blocks no longer get an indigo
+border; the dashed square selection ring around a selected annotation was
+removed as well. Existing annotations (pen strokes, text, shapes) can now be
+dragged to a new position with whichever tool is active, not only the select
+tool; the text tool distinguishes a click on existing text (edit) from a drag
+(move), and double-click still edits in any tool. The crop frame can be moved
+from empty space inside the selection in select mode, or from the dimmed area
+outside it with any tool, in addition to the eight resize handles, and
+annotations stay fixed to the screenshot. Annotation hit tolerance now follows
+the on-screen display scale (about 8 screen pixels), making pens and text
+easier to grab when a Retina capture is shown scaled down.
+
 ### Added — Page screenshots for MCP assistants
 
 Hovering the crosshair element picker now offers a single **Screenshot**

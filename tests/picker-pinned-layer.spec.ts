@@ -98,7 +98,7 @@ describe('picker pinned layer', () => {
     expect(viewer().style.display).toBe('none')
   })
 
-  it('shows the pinned image at its natural aspect ratio without a fixed thumbnail cap', () => {
+  it('shows the pinned image at its natural size without any shrink cap', () => {
     create()
     layer!.pin(PNG)
     layer!.show()
@@ -106,14 +106,21 @@ describe('picker pinned layer', () => {
     const image = card().querySelector('img')
     expect(image).not.toBeNull()
     const className = image!.className
-    // No 280x220 shrink box; intrinsic size + aspect ratio with viewport bounds only.
+    // No thumbnail box and no viewport cap: the image keeps its natural size.
+    expect(className).not.toContain('max-h-[')
+    expect(className).not.toContain('max-w-[')
     expect(className).not.toContain('max-h-[220px]')
     expect(className).not.toContain('max-w-[280px]')
     expect(className).toContain('h-auto')
     expect(className).toContain('w-auto')
+    expect(className).toContain('max-h-none')
+    expect(className).toContain('max-w-none')
+    expect(className).toContain('shrink-0')
     expect(className).toContain('object-contain')
-    expect(className).toContain('max-h-[100vh]')
-    expect(className).toContain('max-w-[100vw]')
+    // The card wraps the natural-size image instead of squeezing it.
+    expect(card().className).toContain('w-max')
+    expect(card().className).toContain('max-w-none')
+    expect(expandButton().className).toContain('shrink-0')
   })
 
   it('replaces the image on a new pin and keeps a single card', () => {
@@ -159,7 +166,11 @@ describe('picker pinned layer', () => {
     const viewerClass = viewer().querySelector('img')?.className ?? ''
     expect(viewerClass).toContain('h-auto')
     expect(viewerClass).toContain('w-auto')
+    expect(viewerClass).toContain('max-w-none')
+    expect(viewerClass).toContain('shrink-0')
     expect(viewerClass).toContain('object-contain')
+    expect(viewerClass).not.toContain('max-h-[')
+    expect(viewerClass).not.toContain('max-w-[')
     expect(viewerClose().getAttribute('aria-label')).toBe('Close screenshot preview')
 
     // Clicking the image itself is not a backdrop click.

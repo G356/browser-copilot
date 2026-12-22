@@ -1,9 +1,10 @@
 /**
  * Canvas drawing for the crop stage and the annotation stage.
  *
- * The live preview and the exported image call the same renderers; only the
- * transform (and interactive-only selection chrome) differs. That is what keeps
- * the preview, the wrap geometry and the saved PNG/JPEG pixel-identical.
+ * The live preview and the exported image call the same renderers with the
+ * same geometry, so the preview and the saved PNG/JPEG are pixel-identical.
+ * Annotations are drawn as plain strokes without outline underlays or a
+ * selection box.
  *
  * @module annotator/render
  */
@@ -11,11 +12,9 @@
 import type { PickedBounds } from '../lib/messages'
 import type { RasterImage } from './image'
 import {
-  annotationBounds,
   annotationColorValue,
   buildElementCallout,
   clamp,
-  expandBounds,
   fontString,
   layoutText,
   normalizeRect,
@@ -38,7 +37,6 @@ const INDIGO = '#6366f1'
 const OUTLINE = '#ffffff'
 const TEXT_INK = '#ffffff'
 const TEXT_FILL = 'rgba(15, 17, 21, 0.88)'
-const SHADOW_INK = 'rgba(15, 17, 21, 0.75)'
 const CROP_MASK = 'rgba(8, 10, 14, 0.58)'
 const BADGE_RADIUS = 14
 const ARROW_HEAD_LENGTH = 18
@@ -64,9 +62,6 @@ export interface AnnotationRenderOptions {
   /** Output pixels per logical crop pixel (1 for preview, scaled for export). */
   scaleX: number
   scaleY: number
-  /** Draw the selection ring (preview only). */
-  interactive?: boolean
-  selectedId?: string | null
   /** Hide the annotation currently being edited in the text input. */
   hiddenAnnotationId?: string | null
   /** Hide the element callout currently being edited in the text input. */
@@ -97,13 +92,6 @@ export function renderAnnotationScene(
   for (const annotation of scene.annotations) {
     if (annotation.id === options.hiddenAnnotationId) continue
     drawAnnotation(ctx, annotation, canvas, measure)
-  }
-  if (options.interactive) {
-    const selected = scene.annotations.find(
-      (annotation) =>
-        annotation.id === options.selectedId && annotation.id !== options.hiddenAnnotationId,
-    )
-    if (selected) drawSelectionRing(ctx, annotationBounds(selected, canvas, measure))
   }
   ctx.restore()
 }
@@ -276,12 +264,11 @@ function drawElementCallout(ctx: CanvasRenderingContext2D, callout: ElementCallo
 function shapePaint(style: ShapeStyle | undefined): {
   color: string
   width: number
-  underlay: number
 } {
   const width = style
     ? (STROKE_WIDTHS.find((entry) => entry.id === style.strokeWidth)?.value ?? 4)
     : 4
-  return { color: style ? annotationColorValue(style.color) : INDIGO, width, underlay: width + 4 }
+  return { color: style ? annotationColorValue(style.color) : INDIGO, width }
 }
 
 function drawAnnotation(
@@ -324,9 +311,6 @@ function drawTextAnnotation(
   roundedRectPath(ctx, annotation.x, annotation.y, block.width, block.height, 8)
   ctx.fillStyle = TEXT_FILL
   ctx.fill()
-  ctx.strokeStyle = INDIGO
-  ctx.lineWidth = 2
-  ctx.stroke()
   ctx.fillStyle = annotation.style ? annotationColorValue(annotation.style.color) : TEXT_INK
   ctx.font = fontString(TEXT_FONT_SIZE)
   ctx.textAlign = 'left'
@@ -382,16 +366,6 @@ function drawArrowAnnotation(
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  // White underlay so the chosen color reads on any screenshot.
-  ctx.strokeStyle = OUTLINE
-  ctx.fillStyle = OUTLINE
-  ctx.lineWidth = paint.underlay
-  traceShaft()
-  ctx.stroke()
-  ctx.lineWidth = headWidth + 4
-  traceHead()
-  ctx.fill()
-  ctx.stroke()
   ctx.strokeStyle = paint.color
   ctx.fillStyle = paint.color
   ctx.lineWidth = paint.width
@@ -423,9 +397,6 @@ function drawRectAnnotation(
   ctx.globalAlpha = 0.14
   ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
   ctx.globalAlpha = 1
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = paint.underlay
-  ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
   ctx.strokeStyle = paint.color
   ctx.lineWidth = paint.width
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
@@ -458,9 +429,6 @@ function drawEllipseAnnotation(
   ctx.globalAlpha = 0.14
   ctx.fill()
   ctx.globalAlpha = 1
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = paint.underlay
-  ctx.stroke()
   ctx.strokeStyle = paint.color
   ctx.lineWidth = paint.width
   ctx.stroke()
@@ -483,14 +451,9 @@ function drawPenAnnotation(
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   if (points.length === 1) {
-    const outerRadius = paint.width + 2
-    const innerRadius = Math.max(1.5, paint.width * 0.75)
+    const radius = Math.max(1.5, paint.width * 0.75)
     ctx.beginPath()
-    ctx.arc(first.x, first.y, outerRadius, 0, Math.PI * 2)
-    ctx.fillStyle = OUTLINE
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(first.x, first.y, innerRadius, 0, Math.PI * 2)
+    ctx.arc(first.x, first.y, radius, 0, Math.PI * 2)
     ctx.fillStyle = paint.color
     ctx.fill()
     ctx.restore()
@@ -504,26 +467,9 @@ function drawPenAnnotation(
       if (point) ctx.lineTo(point.x, point.y)
     }
   }
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = paint.underlay
-  trace()
-  ctx.stroke()
   ctx.strokeStyle = paint.color
   ctx.lineWidth = paint.width
   trace()
   ctx.stroke()
-  ctx.restore()
-}
-
-function drawSelectionRing(ctx: CanvasRenderingContext2D, bounds: PickedBounds): void {
-  const ring = expandBounds(bounds, 6)
-  ctx.save()
-  ctx.setLineDash([7, 5])
-  ctx.lineWidth = 5
-  ctx.strokeStyle = SHADOW_INK
-  ctx.strokeRect(ring.x, ring.y, ring.width, ring.height)
-  ctx.lineWidth = 2.5
-  ctx.strokeStyle = OUTLINE
-  ctx.strokeRect(ring.x, ring.y, ring.width, ring.height)
   ctx.restore()
 }

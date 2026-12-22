@@ -3,12 +3,12 @@
  *
  * Pinning from the screenshot editor saves the image to the MCP batch and
  * closes the editor; this layer keeps a draggable card on the page so the user
- * can see what was pinned. The image is shown at its natural size with its
- * aspect ratio preserved (never shrunk to a fixed thumbnail; only capped to
- * the viewport so it stays on screen). One card at a time — a new pin replaces
- * the old image. Clicking the card opens an enlarged preview; the card and
- * preview are hidden while the picker, editor or a capture is active so they
- * never end up in a screenshot.
+ * can see what was pinned. The image is always shown at its natural pixel size
+ * with its intrinsic aspect ratio and is never scaled down — a capture whose
+ * natural size exceeds the viewport overflows it and can be dragged instead.
+ * One card at a time — a new pin replaces the old image. Clicking the card
+ * opens an enlarged preview; the card and preview are hidden while the picker,
+ * editor or a capture is active so they never end up in a screenshot.
  *
  * The card is deliberately not persisted: a page refresh removes the visual
  * card while the saved screenshot stays in the worker's session batch.
@@ -16,7 +16,6 @@
  * @module inpage/picker-pinned-layer
  */
 
-import { clampBox } from '../lib/floating-layout'
 import { messagesFor } from '../lib/i18n'
 
 export const PICKER_PINNED_LAYER_HOST_ID = 'bc-picker-pinned-layer'
@@ -111,21 +110,43 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
   }
 
   const cardSize = (): { width: number; height: number } => ({
-    width: card?.offsetWidth || cardImage?.naturalWidth || CARD_FALLBACK_WIDTH,
-    height: card?.offsetHeight || cardImage?.naturalHeight || CARD_FALLBACK_HEIGHT,
+    width: cardImage?.naturalWidth || card?.offsetWidth || CARD_FALLBACK_WIDTH,
+    height: cardImage?.naturalHeight || card?.offsetHeight || CARD_FALLBACK_HEIGHT,
   })
+
+  /**
+   * Keeps the card inside the viewport when it fits. A card larger than the
+   * viewport may overflow it (the image is never shrunk), but its origin stays
+   * between "right/bottom edge at the margin" and the left/top margin so any
+   * part of the image can be dragged into view.
+   */
+  const clampCardPosition = (
+    left: number,
+    top: number,
+    size: { width: number; height: number },
+  ): { left: number; top: number } => {
+    const axis = (value: number, extent: number, viewportExtent: number): number => {
+      const farEdge = viewportExtent - extent - CARD_MARGIN
+      if (farEdge < CARD_MARGIN) return Math.min(Math.max(value, farEdge), CARD_MARGIN)
+      return Math.min(Math.max(value, CARD_MARGIN), farEdge)
+    }
+    return {
+      left: axis(left, size.width, window.innerWidth),
+      top: axis(top, size.height, window.innerHeight),
+    }
+  }
 
   const placeCard = (): void => {
     if (!card) return
     const size = cardSize()
     const viewport = { width: window.innerWidth, height: window.innerHeight }
-    const preferredLeft = cardOffset ? cardOffset.left : viewport.width - size.width - CARD_MARGIN
+    const defaultLeft =
+      size.width + CARD_MARGIN * 2 <= viewport.width
+        ? viewport.width - size.width - CARD_MARGIN
+        : CARD_MARGIN
+    const preferredLeft = cardOffset ? cardOffset.left : defaultLeft
     const preferredTop = cardOffset ? cardOffset.top : CARD_MARGIN
-    const placed = clampBox(
-      { left: preferredLeft, top: preferredTop, width: size.width, height: size.height },
-      viewport,
-      CARD_MARGIN,
-    )
+    const placed = clampCardPosition(preferredLeft, preferredTop, size)
     card.style.left = `${placed.left}px`
     card.style.top = `${placed.top}px`
     if (cardOffset) cardOffset = { left: placed.left, top: placed.top }
@@ -179,16 +200,7 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
     event.preventDefault()
     event.stopPropagation()
     const size = cardSize()
-    const placed = clampBox(
-      {
-        left: dragOrigin.left + dx,
-        top: dragOrigin.top + dy,
-        width: size.width,
-        height: size.height,
-      },
-      { width: window.innerWidth, height: window.innerHeight },
-      CARD_MARGIN,
-    )
+    const placed = clampCardPosition(dragOrigin.left + dx, dragOrigin.top + dy, size)
     card.style.left = `${placed.left}px`
     card.style.top = `${placed.top}px`
     cardOffset = { left: placed.left, top: placed.top }
@@ -258,21 +270,21 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
     card.dataset.role = 'pinned-card'
     card.setAttribute('role', 'group')
     card.className =
-      'pointer-events-auto fixed touch-none select-none overflow-hidden rounded-lg border border-border bg-panel font-sans shadow-menu'
+      'pointer-events-auto fixed box-content w-max max-w-none touch-none select-none overflow-hidden rounded-lg border border-border bg-panel font-sans shadow-menu'
     card.style.display = 'none'
 
     expandButton = document.createElement('button')
     expandButton.type = 'button'
     expandButton.dataset.role = 'pinned-expand'
     expandButton.className =
-      'flex min-h-16 min-w-24 cursor-zoom-in items-center justify-center bg-sunken focus-visible:outline-2 focus-visible:outline-accent'
+      'flex min-h-16 min-w-24 shrink-0 cursor-zoom-in items-center justify-center bg-sunken focus-visible:outline-2 focus-visible:outline-accent'
     cardImage = document.createElement('img')
     cardImage.dataset.role = 'pinned-image'
     cardImage.alt = ''
     cardImage.draggable = false
-    // Natural size with the intrinsic aspect ratio; only the viewport bounds
-    // cap it, so a pinned screenshot is never shrunk to a fixed thumbnail.
-    cardImage.className = 'block h-auto w-auto max-h-[100vh] max-w-[100vw] object-contain'
+    // Always natural size: no max-h/max-w cap and no flex shrink, so the pinned
+    // image is never scaled down (it may overflow the viewport instead).
+    cardImage.className = 'block h-auto w-auto max-h-none max-w-none shrink-0 object-contain'
     expandButton.appendChild(cardImage)
 
     closeButton = document.createElement('button')
@@ -292,17 +304,17 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
     // Above the card root (2147483646). The crosshair/hover menu (both 2147483647
     // and later in the DOM) are hidden by the launcher while this modal is
     // open, so the backdrop is what receives every click.
-    viewer.className =
-      'fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/60 p-6'
+    viewer.className = 'fixed inset-0 z-[2147483647] flex overflow-auto bg-black/60 p-6'
     viewer.style.display = 'none'
     const viewerPanel = document.createElement('div')
-    viewerPanel.className = 'relative flex max-h-[90vh] max-w-[90vw] items-center justify-center'
+    viewerPanel.className =
+      'relative m-auto flex w-max max-w-none shrink-0 items-center justify-center'
     viewerImage = document.createElement('img')
     viewerImage.dataset.role = 'pinned-viewer-image'
     viewerImage.alt = ''
     viewerImage.draggable = false
     viewerImage.className =
-      'block h-auto w-auto max-h-[90vh] max-w-[90vw] select-none rounded-lg border border-border bg-panel object-contain shadow-menu'
+      'block h-auto w-auto max-h-none max-w-none shrink-0 select-none rounded-lg border border-border bg-panel object-contain shadow-menu'
     viewerPanel.appendChild(viewerImage)
     viewerClose = document.createElement('button')
     viewerClose.type = 'button'

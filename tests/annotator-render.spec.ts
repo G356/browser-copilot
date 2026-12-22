@@ -26,11 +26,13 @@ function makeContext(): {
   fills: FillEvent[]
   ellipses: number[][]
   texts: { fillStyle: string; text: string }[]
+  dashes: number[][]
 } {
   const strokes: StrokeEvent[] = []
   const fills: FillEvent[] = []
   const ellipses: number[][] = []
   const texts: { fillStyle: string; text: string }[] = []
+  const dashes: number[][] = []
   const ctx = {
     strokeStyle: '',
     fillStyle: '',
@@ -55,7 +57,9 @@ function makeContext(): {
     ellipse(...args: number[]) {
       ellipses.push(args)
     },
-    setLineDash() {},
+    setLineDash(dash: number[]) {
+      dashes.push(dash)
+    },
     measureText(text: string) {
       return { width: text.length * 10 }
     },
@@ -91,7 +95,14 @@ function makeContext(): {
       texts.push({ fillStyle: String(this.fillStyle), text })
     },
   }
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, ellipses, texts }
+  return {
+    ctx: ctx as unknown as CanvasRenderingContext2D,
+    strokes,
+    fills,
+    ellipses,
+    texts,
+    dashes,
+  }
 }
 
 const IMAGE: RasterImage = {
@@ -134,12 +145,7 @@ describe('annotation rendering styles', () => {
     const result = render([ellipse])
     expect(result.ellipses[0]).toEqual([40, 40, 30, 20, 0, 0, Math.PI * 2])
     expect(result.fills).toContainEqual({ kind: 'fill', fillStyle: RED, globalAlpha: 0.14 })
-    expect(result.strokes).toContainEqual({
-      kind: 'stroke',
-      strokeStyle: '#ffffff',
-      lineWidth: 8,
-    })
-    expect(result.strokes).toContainEqual({ kind: 'stroke', strokeStyle: RED, lineWidth: 4 })
+    expect(result.strokes).toEqual([{ kind: 'stroke', strokeStyle: RED, lineWidth: 4 }])
   })
 
   it('uses the style on rectangles and arrows and falls back to the old indigo for legacy records', () => {
@@ -165,16 +171,17 @@ describe('annotation rendering styles', () => {
     expect(styled.strokes).toContainEqual({ kind: 'strokeRect', strokeStyle: BLUE, lineWidth: 7 })
     expect(styled.strokes).toContainEqual({ kind: 'stroke', strokeStyle: '#22c55e', lineWidth: 2 })
     expect(styled.fills).toContainEqual({ kind: 'fillRect', fillStyle: BLUE, globalAlpha: 0.14 })
+    // No white outline underlay around strokes or arrow heads.
+    expect(styled.strokes.some((stroke) => stroke.strokeStyle === '#ffffff')).toBe(false)
+    expect(styled.fills.some((fill) => fill.fillStyle === '#ffffff')).toBe(false)
 
     const legacy: RectAnnotation = { id: 'legacy', kind: 'rect', x: 0, y: 0, width: 20, height: 20 }
-    expect(render([legacy]).strokes).toContainEqual({
-      kind: 'strokeRect',
-      strokeStyle: '#6366f1',
-      lineWidth: 4,
-    })
+    expect(render([legacy]).strokes).toEqual([
+      { kind: 'strokeRect', strokeStyle: '#6366f1', lineWidth: 4 },
+    ])
   })
 
-  it('draws picked colors for pens and text colors', () => {
+  it('draws picked colors for pens and text colors without a text border', () => {
     const pen: PenAnnotation = {
       id: 'p',
       kind: 'pen',
@@ -193,7 +200,33 @@ describe('annotation rendering styles', () => {
       style: { color: 'blue' },
     }
     const result = render([pen, text])
-    expect(result.strokes).toContainEqual({ kind: 'stroke', strokeStyle: '#f97316', lineWidth: 4 })
+    expect(result.strokes).toEqual([{ kind: 'stroke', strokeStyle: '#f97316', lineWidth: 4 }])
     expect(result.texts).toContainEqual({ fillStyle: BLUE, text: 'note' })
+
+    // A pen dot is a plain colored circle, and text has no outline stroke.
+    const dot: PenAnnotation = {
+      id: 'dot',
+      kind: 'pen',
+      points: [{ x: 20, y: 20 }],
+      style: { color: 'red', strokeWidth: 'medium' },
+    }
+    const dotResult = render([dot, text])
+    expect(dotResult.strokes).toEqual([])
+    expect(dotResult.fills).toContainEqual({ kind: 'fill', fillStyle: RED, globalAlpha: 1 })
+  })
+
+  it('never draws a dashed selection box around annotations', () => {
+    const rect: RectAnnotation = {
+      id: 'r',
+      kind: 'rect',
+      x: 10,
+      y: 10,
+      width: 30,
+      height: 20,
+      style: DEFAULT_SHAPE_STYLE,
+    }
+    const result = render([rect])
+    expect(result.dashes).toEqual([])
+    expect(result.strokes.filter((stroke) => stroke.kind === 'strokeRect')).toHaveLength(1)
   })
 })

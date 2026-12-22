@@ -120,7 +120,6 @@ export async function flattenScreenshot(input: FlattenInput): Promise<EncodedScr
       {
         scaleX: step.width / crop.width,
         scaleY: step.height / crop.height,
-        interactive: false,
       },
     )
     return step.mimeType === 'image/png'
