@@ -3214,7 +3214,7 @@ const en: Messages = {
   settingsPageBlocked: ({ reason }) => `The active tab cannot be read. ${reason}`,
   settingsElementPicker: 'Element picker',
   settingsElementPickerIntro:
-    'Show a crosshair button on web pages. Click an element to copy it; press Mark (or drag / Ctrl-click) to mark and annotate elements, take a screenshot, then let a connected MCP assistant read the marks, notes and annotated image directly.',
+    'Show a crosshair button on web pages. Click it to copy an element; hover it and choose Mark to select multiple elements with notes, then use Screenshot to capture the marked page for a connected MCP assistant to read directly.',
   settingsElementPickerEnable: 'Show the picker button on pages',
   settingsElementPickerSelectOnly: 'Start directly in mark mode (no copy)',
   settingsElementPickerFormat: 'Copy on click',
@@ -4985,7 +4985,7 @@ const zhCN: Messages = {
   settingsPageBlocked: ({ reason }) => `当前标签页无法读取。${reason}`,
   settingsElementPicker: '元素选择器',
   settingsElementPickerIntro:
-    '在网页上显示一个十字准星按钮。普通点击会复制元素；点击“标记”或直接框选 / Ctrl+点击，可标记并批注多个元素、截图，然后由连接的外部 MCP 助手直接读取标记、批注和带标注的图片。',
+    '在网页上显示一个十字准星按钮。普通点击会复制元素；悬停准星点“标记”可多选元素并写批注，点“截图”可捕获带标记的页面，然后由连接的外部 MCP 助手直接读取标记、批注和带标注的图片。',
   settingsElementPickerEnable: '在网页上显示元素选择按钮',
   settingsElementPickerSelectOnly: '直接进入标记模式（不复制）',
   settingsElementPickerFormat: '点击后复制的内容',

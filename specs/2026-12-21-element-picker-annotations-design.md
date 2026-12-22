@@ -1,7 +1,7 @@
 # 元素选择器：批注、框选多选与可供外部 MCP 助手读取的截图
 
 - 日期：2026-12-21
-- 状态：已实现（2026-12-21）；按用户反馈修订：页面批注持久可见/可编辑、截图改原标签页浮层、去掉“保存给 MCP 助手”、支持复制图片。**截图编辑交互随后再次按飞书截图式重做，详见 [2026-12-21-feishu-screenshot-interaction-design.md](./2026-12-21-feishu-screenshot-interaction-design.md)；本文第 3 节中“裁剪→下一步→大编辑器+右侧批注栏”和分开的 Copy/Done 描述已被该文取代。**
+- 状态：已实现（2026-12-21）；**2026-12-22 再次修订：标记模式改为默认多选（普通点击切换，框选默认追加），标记模式下隐藏顶部命令条、只显示按 Esc 退出提示；详见 [2026-12-22-mark-mode-click-hint-design.md](./2026-12-22-mark-mode-click-hint-design.md)，该文覆盖本文中标记点击/命令条/框选替换的旧描述。** 按用户反馈修订：页面批注持久可见/可编辑、截图改原标签页浮层、去掉“保存给 MCP 助手”、支持复制图片。**截图编辑交互随后再次按飞书截图式重做，详见 [2026-12-21-feishu-screenshot-interaction-design.md](./2026-12-21-feishu-screenshot-interaction-design.md)；本文第 3 节中“裁剪→下一步→大编辑器+右侧批注栏”和分开的 Copy/Done 描述已被该文取代。**
 - 相关：`src/inpage/element-picker/index.ts`、`src/inpage/element-picker-launcher.ts`、`src/background/element-selection-store.ts`、`src/background/picker-bridge.ts`、`src/background/capture.ts`、`src/background/agent-api.ts`、`public/mcp-server.mjs`、`src/annotator/**`
 
 ## 1. 目标

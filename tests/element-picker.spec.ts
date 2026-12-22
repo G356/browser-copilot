@@ -714,7 +714,7 @@ describe('element picker: copy mode copies on the click', () => {
     expect(toast?.shadowRoot?.textContent).toContain('chars')
   })
 
-  it('Ctrl/Cmd+click selects multiple without copying in the default copy mode', async () => {
+  it('Ctrl/Cmd+click enters mark mode; plain clicks then toggle the multi-selection', async () => {
     await mountCopy()
     const buy = document.getElementById('buy')!
     const blank = document.getElementById('blank')!
@@ -746,7 +746,9 @@ describe('element picker: copy mode copies on the click', () => {
     expect(execCommand).not.toHaveBeenCalled()
     expect(sent[4]).toMatchObject({
       type: 'picker:context',
-      batch: { elements: [{ selector: '#blank' }] },
+      batch: {
+        elements: [{ selector: '#buy' }, { selector: '#shop' }, { selector: '#blank' }],
+      },
     })
     dispatchKey('Escape')
     expect(document.getElementById('bc-element-picker')).toBeNull()
@@ -909,7 +911,7 @@ describe('element picker: select-only copy mode', () => {
     })
   })
 
-  it('Ctrl/Cmd+click toggles an ordered multi-selection with one highlight per element', async () => {
+  it('plain clicks and Ctrl/Cmd+click toggle an ordered multi-selection with one highlight per element', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'click', () => pageSaw.push('click'))
@@ -942,7 +944,7 @@ describe('element picker: select-only copy mode', () => {
     expect(execCommand).not.toHaveBeenCalled()
   })
 
-  it('keeps the selection while the mouse moves, then replaces it on the next click', async () => {
+  it('keeps the selection while the mouse moves, then adds to it on the next click', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'click', () => pageSaw.push('click'))
@@ -956,10 +958,10 @@ describe('element picker: select-only copy mode', () => {
     clickGesture(document.getElementById('shop')!)
 
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
-    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
+    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(2)
     expect(sent[1]).toMatchObject({
       type: 'picker:context',
-      batch: { elements: [{ selector: '#shop' }] },
+      batch: { elements: [{ selector: '#buy' }, { selector: '#shop' }] },
     })
     expect(pageSaw).toEqual([])
     expect(execCommand).not.toHaveBeenCalled()

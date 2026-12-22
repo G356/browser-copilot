@@ -33,10 +33,11 @@
  * Copy mode never draws the card: the dim overlay and the highlight are the
  * whole UI. An ordinary click copies the payload, reports the element to the
  * worker (`picker:selection` → `read_selected_element`) and closes. With
- * `selectOnly` set, that click instead SELECTS without copying and stays open.
- * In either mode, Ctrl/Cmd+click toggles multiple elements without copying; an
- * ordinary next click or Escape dismisses, so a local agent reads exactly what
- * the user marked.
+ * `selectOnly` set, the picker opens in mark mode: no top toolbar, only a short
+ * Escape hint, and every click toggles an element into an ordered
+ * multi-selection without a modifier. Dragging a marquee adds everything fully
+ * inside it. Ctrl/Cmd+click (or a drag) also enters mark mode from copy mode;
+ * Escape exits and leaves the reported marks in place.
  *
  * IMPORTANT: this function is serialized via `func.toString()` and run in the
  * page world by chrome.scripting.executeScript. EVERYTHING it uses — styles,
@@ -254,6 +255,10 @@ export const startPicker: PickerStart = async (args) => {
     screenshot: locale === 'zh' ? '截图' : 'Screenshot',
     clear: locale === 'zh' ? '清除' : 'Clear',
     close: locale === 'zh' ? '关闭' : 'Close',
+    markModeHint:
+      locale === 'zh'
+        ? '点击元素可多选 · 按 Esc 键退出'
+        : 'Click elements to select multiple · Press Esc to exit',
     addNote: locale === 'zh' ? '加批注' : 'Add note',
     editNote: locale === 'zh' ? '编辑批注' : 'Edit note',
     noteHint:
@@ -261,10 +266,10 @@ export const startPicker: PickerStart = async (args) => {
         ? '点别处或 Ctrl/Cmd+Enter 保存 · Esc 取消'
         : 'Click away or Ctrl/Cmd+Enter saves · Esc cancels',
     notePlaceholder: locale === 'zh' ? '写下要怎么修改…' : 'Describe the change…',
-    replaceConfirm:
+    removeConfirm:
       locale === 'zh'
-        ? '被替换的标记里有批注，继续会丢掉这些批注。继续吗？'
-        : 'Some replaced marks have notes; continuing discards them. Continue?',
+        ? '移除这个标记会丢掉它的批注。继续吗？'
+        : 'Removing this mark discards its note. Continue?',
     markedCount: (count: number): string =>
       locale === 'zh' ? `已标记 ${count} 个` : `${count} marked`,
     screenshotFailed: locale === 'zh' ? '截图失败' : 'Screenshot failed',
@@ -625,11 +630,13 @@ export const startPicker: PickerStart = async (args) => {
   marqueeBox.className =
     'pointer-events-none fixed z-[2147483647] hidden rounded-sm border-2 border-dashed border-accent bg-accent-soft'
   let commandBar: HTMLDivElement | null = null
+  let markHintEl: HTMLDivElement | null = null
   let markButton: HTMLButtonElement | null = null
   let clearButton: HTMLButtonElement | null = null
   let markCountEl: HTMLSpanElement | null = null
   if (mode === 'copy') {
     commandBar = document.createElement('div')
+    commandBar.dataset.role = 'command-strip'
     commandBar.className =
       'pointer-events-auto fixed left-1/2 top-3 z-[2147483648] flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-panel/95 p-1 text-xs text-ink shadow-menu'
     commandBar.innerHTML = `
@@ -641,9 +648,18 @@ export const startPicker: PickerStart = async (args) => {
     markButton = commandBar.querySelector<HTMLButtonElement>('[data-pick-act="mark"]')
     clearButton = commandBar.querySelector<HTMLButtonElement>('[data-pick-act="clear"]')
     markCountEl = commandBar.querySelector<HTMLSpanElement>('[data-pick-role="count"]')
+
+    markHintEl = document.createElement('div')
+    markHintEl.dataset.role = 'mark-mode-hint'
+    markHintEl.setAttribute('role', 'status')
+    markHintEl.className =
+      'pointer-events-none fixed left-1/2 top-3 z-[2147483648] max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-lg border border-border bg-panel/95 px-3 py-1.5 text-center text-xs text-muted shadow-menu'
+    markHintEl.textContent = STRINGS.markModeHint
+    markHintEl.style.display = 'none'
   }
   rootEl.append(overlay, selectionHighlights, highlight, card, notesLayer, marqueeBox)
   if (commandBar) rootEl.appendChild(commandBar)
+  if (markHintEl) rootEl.appendChild(markHintEl)
   root.appendChild(rootEl)
   document.documentElement.appendChild(host)
 
@@ -881,6 +897,8 @@ export const startPicker: PickerStart = async (args) => {
   }
 
   function updateCommandBar(): void {
+    if (commandBar) commandBar.style.display = markMode ? 'none' : 'flex'
+    if (markHintEl) markHintEl.style.display = markMode ? 'block' : 'none'
     if (!commandBar) return
     if (markButton) {
       markButton.textContent = markMode ? STRINGS.marking : STRINGS.mark
@@ -900,7 +918,7 @@ export const startPicker: PickerStart = async (args) => {
   function confirmDropNotes(dropped: MarkedElement[]): boolean {
     if (!hasAnnotatedMark(dropped)) return true
     try {
-      return window.confirm(STRINGS.replaceConfirm)
+      return window.confirm(STRINGS.removeConfirm)
     } catch {
       return true
     }
@@ -949,21 +967,6 @@ export const startPicker: PickerStart = async (args) => {
     updateCommandBar()
     if (marks.length === 0) void clearStoredContext()
     else void reportMarkBatch()
-  }
-
-  function replaceMarks(el: Element): void {
-    if (marks.length === 1 && marks[0]?.el === el) return
-    if (!confirmDropNotes(marks)) return
-    if (marks.length > 0) {
-      marks.splice(0, marks.length)
-      activeNoteLabel = null
-    }
-    if (!addMark(el)) return
-    locked = null
-    hovered = null
-    rebuildMarks()
-    updateCommandBar()
-    void reportMarkBatch()
   }
 
   function clearMarks(): void {
@@ -1301,7 +1304,7 @@ export const startPicker: PickerStart = async (args) => {
     )
   }
 
-  function applyMarqueeTargets(targets: Element[], additive: boolean): void {
+  function applyMarqueeTargets(targets: Element[]): void {
     if (targets.length === 0) return
     if (!markMode) {
       markMode = true
@@ -1309,11 +1312,8 @@ export const startPicker: PickerStart = async (args) => {
       nextLabel = 1
       marks.splice(0, marks.length)
     }
-    if (!additive) {
-      if (marks.length > 0 && !confirmDropNotes(marks)) return
-      marks.splice(0, marks.length)
-      activeNoteLabel = null
-    }
+    // Mark mode is multi-select by default: a marquee appends its targets and
+    // never needs Shift to keep the elements that are already marked.
     let truncated = false
     for (const el of targets) {
       if (marks.some((mark) => mark.el === el)) continue
@@ -1719,7 +1719,7 @@ export const startPicker: PickerStart = async (args) => {
     marqueeJustEnded = true
     if (rect) {
       const targets = marqueeTargets(rect)
-      applyMarqueeTargets(targets, e.shiftKey)
+      applyMarqueeTargets(targets)
     }
   }
 
@@ -1742,28 +1742,15 @@ export const startPicker: PickerStart = async (args) => {
   }
 
   /**
-   * Persist the current marks, hide all picker UI, and ask the worker to
-   * capture the source tab and open the editor overlay. Failure restores the
-   * picker so marks/notes are not stranded behind a closed overlay.
+   * Copy-mode screenshot with an empty context: hide all picker UI and ask the
+   * worker to capture the source tab and open the editor overlay. Captures that
+   * should carry marks go through the crosshair Screenshot shortcut instead.
+   * Failure restores the picker.
    */
   async function captureScreenshot(): Promise<void> {
     if (mode !== 'copy' || screenshotBusy) return
     screenshotBusy = true
     if (activeNoteLabel !== null) finishNoteEditor(true)
-    if (marks.length > 0) {
-      const saved = await reportMarkBatch()
-      if (!saved.ok) {
-        screenshotBusy = false
-        showCopiedToast(
-          saved.error
-            ? `${STRINGS.screenshotFailed}: ${saved.error}. ${STRINGS.screenshotReloadHint}`
-            : `${STRINGS.screenshotFailed}: ${STRINGS.screenshotReloadHint}`,
-          true,
-        )
-        return
-      }
-    }
-    const shotBatchId = marks.length > 0 ? batchId : ''
     host.style.display = 'none'
     if (launcherHost instanceof HTMLElement) launcherHost.style.visibility = 'hidden'
     await waitForPaint()
@@ -1771,7 +1758,6 @@ export const startPicker: PickerStart = async (args) => {
     try {
       response = (await chrome.runtime.sendMessage({
         type: 'picker:capture',
-        ...(shotBatchId ? { batchId: shotBatchId } : {}),
         viewport: { width: window.innerWidth, height: window.innerHeight },
       })) as { ok?: boolean; error?: string } | undefined
     } catch {
@@ -1793,7 +1779,8 @@ export const startPicker: PickerStart = async (args) => {
 
   /**
    * Copy mode: an ordinary click copies and closes. Mark mode (or a modified
-   * click, which enters it) selects instead. A drag is finalized by
+   * click, which enters it) toggles the element into the multi-selection; no
+   * modifier is needed once mark mode is active. A drag is finalized by
    * `finishMarquee`, never here.
    */
   function commitCopy(e?: MouseEvent): void {
@@ -1829,8 +1816,7 @@ export const startPicker: PickerStart = async (args) => {
       return
     }
     if (!markMode) enterMarkMode()
-    if (additive) toggleMark(el)
-    else replaceMarks(el)
+    toggleMark(el)
     locked = null
     hovered = null
     updateHint()

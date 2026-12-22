@@ -8,14 +8,17 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added — Mark elements with notes and annotated screenshots for MCP assistants
 
-The page element picker can now enter a mark session without copying. Click an
-element, Ctrl/Cmd+click to add or remove details, or drag across several
-elements to mark everything fully inside the marquee. Each mark gets a stable
-number and a note field beside it; notes are saved with the element and returned
+The page element picker can now enter a mark session without copying. In mark
+mode every click toggles an element into a multi-selection (click again to
+remove it) and a marquee appends everything fully inside — no Ctrl/Cmd modifier
+is needed. The top toolbar hides while marking, leaving only a hint to press Esc
+to exit. Each mark gets a stable number and a note field beside it; notes are
+saved with the element and returned
 by `read_selected_element`. Marks stay visible on the page after the picker
 closes as numbered boxes and clickable note chips; clicking a chip reopens the
-picker with those marks restored and that note focused for editing. Press
-**Screenshot** to open a Feishu-style editor overlay in the same tab: drag to
+picker with those marks restored and that note focused for editing. Use the
+crosshair's **Screenshot** shortcut to open a Feishu-style editor overlay in the
+same tab: drag to
 select an area (or click for the full page) and annotate immediately from the
 floating toolbar — rectangle, ellipse, arrow, pen and text, with stroke
 width/colour controls and undo. After release, the selected frame can be moved
