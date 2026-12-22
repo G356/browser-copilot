@@ -1,7 +1,7 @@
 # 标记模式：默认多选、点击切换、隐藏顶部工具栏
 
 - 日期：2026-12-22
-- 状态：已实现（2026-12-22）
+- 状态：已实现（2026-12-22）；**随后由 [2026-12-22-mark-mode-live-esc-clear-design.md](./2026-12-22-mark-mode-live-esc-clear-design.md) 修订：直接点击准星恒定复制、标记模式 Esc 清空标记和批注后退出、设置页移除“直接进入标记模式”开关；本文中“Esc 退出保留标记”“直接点击按设置进入标记模式”的描述已被取代。**
 - 相关：`specs/2026-12-21-element-picker-annotations-design.md`、`specs/2026-12-21-picker-pin-frame-hover-design.md`
 
 ## 1. 用户反馈

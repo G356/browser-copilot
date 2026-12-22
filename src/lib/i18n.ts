@@ -1390,7 +1390,6 @@ export interface Messages {
   settingsElementPicker: string
   settingsElementPickerIntro: string
   settingsElementPickerEnable: string
-  settingsElementPickerSelectOnly: string
   settingsElementPickerFormat: string
   settingsElementPickerFormatSelector: string
   settingsElementPickerFormatText: string
@@ -3214,9 +3213,8 @@ const en: Messages = {
   settingsPageBlocked: ({ reason }) => `The active tab cannot be read. ${reason}`,
   settingsElementPicker: 'Element picker',
   settingsElementPickerIntro:
-    'Show a crosshair button on web pages. Click it to copy an element; hover it and choose Mark to select multiple elements with notes, then use Screenshot to capture the marked page for a connected MCP assistant to read directly.',
+    'Show a crosshair button on web pages. Click it to copy an element; hover it and choose Mark to select multiple elements and add notes (MCP can read them live), or choose Screenshot to capture the page for a connected MCP assistant.',
   settingsElementPickerEnable: 'Show the picker button on pages',
-  settingsElementPickerSelectOnly: 'Start directly in mark mode (no copy)',
   settingsElementPickerFormat: 'Copy on click',
   settingsElementPickerFormatSelector: 'CSS selector only',
   settingsElementPickerFormatText: 'Visible text only',
@@ -4985,9 +4983,8 @@ const zhCN: Messages = {
   settingsPageBlocked: ({ reason }) => `当前标签页无法读取。${reason}`,
   settingsElementPicker: '元素选择器',
   settingsElementPickerIntro:
-    '在网页上显示一个十字准星按钮。普通点击会复制元素；悬停准星点“标记”可多选元素并写批注，点“截图”可捕获带标记的页面，然后由连接的外部 MCP 助手直接读取标记、批注和带标注的图片。',
+    '在网页上显示一个十字准星按钮。普通点击会复制元素；悬停准星点“标记”可多选元素并写批注（MCP 可实时读取），点“截图”可截取页面，供连接的外部 MCP 助手读取。',
   settingsElementPickerEnable: '在网页上显示元素选择按钮',
-  settingsElementPickerSelectOnly: '直接进入标记模式（不复制）',
   settingsElementPickerFormat: '点击后复制的内容',
   settingsElementPickerFormatSelector: '仅 CSS 选择器',
   settingsElementPickerFormatText: '仅文本',

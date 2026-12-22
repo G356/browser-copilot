@@ -59,7 +59,6 @@ type CopyFormat = ElementPickerControl['format']
 
 let locale: PickerLocale = 'en'
 let copyFormat: CopyFormat = 'html'
-let selectOnly = false
 let enabled = false
 /** Tailwind CSS scoped for a shadow root; the picker/overlay/layer share it. */
 const pickerUiCss = rawPickerUiCss.replace(/:root\b/g, ':host')
@@ -269,11 +268,6 @@ function copyFormatOf(value: unknown): CopyFormat {
 }
 
 function label(): string {
-  if (selectOnly) {
-    return locale === 'zh'
-      ? '标记页面元素（供 MCP 助手读取）'
-      : 'Mark a page element for your MCP assistant'
-  }
   return locale === 'zh' ? '选择页面元素并复制' : 'Pick a page element and copy it'
 }
 
@@ -442,7 +436,9 @@ function createHost(): HTMLElement {
           mode: 'copy',
           copyFormat,
           locale,
-          selectOnly,
+          // Direct crosshair clicks always use the original copy picker; the
+          // hover Mark shortcut is the toolbar-free mark mode.
+          selectOnly: false,
           uiCss: pickerUiCss,
         }).catch(() => {
           pickerOpen = false
@@ -588,7 +584,6 @@ void chrome.runtime
     const status = response as ElementPickerStatusResponse | undefined
     locale = status?.locale === 'zh' ? 'zh' : 'en'
     copyFormat = copyFormatOf(status?.format)
-    selectOnly = status?.selectOnly === true
     marks = Array.isArray(status?.marks) ? status.marks : []
     marksLayer.setMarks(marks)
     const position = status?.position
@@ -610,7 +605,6 @@ chrome.runtime.onMessage.addListener(
       const control = msg as ElementPickerControl
       locale = control.locale === 'zh' ? 'zh' : 'en'
       copyFormat = copyFormatOf(control.format)
-      selectOnly = control.selectOnly === true
       enabled = control.enabled === true
       if (enabled) mount()
       else unmount()

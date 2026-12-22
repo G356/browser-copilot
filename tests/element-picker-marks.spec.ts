@@ -85,6 +85,9 @@ function clickGesture(el: Element, modifiers = {}): void {
   pointer(el, 'pointerdown')
   mouse(el, 'click', 5, 5, modifiers)
 }
+function dispatchKey(key: 'Enter' | 'Escape'): void {
+  window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }))
+}
 /** jsdom has no layout; give one element the box the marquee should contain. */
 function setRect(el: Element, left: number, top: number, width: number, height: number): void {
   el.getBoundingClientRect = () =>
@@ -140,21 +143,21 @@ describe('element picker: mark mode, notes and marquee', () => {
     expect(commandStrip().style.display).toBe('none')
     expect(markModeHint().style.display).toBe('block')
     expect(markModeHint().textContent).toContain('select multiple')
-    expect(markModeHint().textContent).toContain('Press Esc to exit')
+    expect(markModeHint().textContent).toContain('Press Esc to clear and exit')
   })
 
   it('opens selectOnly directly in mark mode with the hint and no command strip', async () => {
     await mount({ selectOnly: true })
     expect(commandStrip().style.display).toBe('none')
     expect(markModeHint().style.display).toBe('block')
-    expect(markModeHint().textContent).toContain('Press Esc to exit')
+    expect(markModeHint().textContent).toContain('Press Esc to clear and exit')
   })
 
   it('localizes the mark-mode hint in Chinese', async () => {
     await mount({ selectOnly: true, locale: 'zh' })
     expect(markModeHint().style.display).toBe('block')
     expect(markModeHint().textContent).toContain('点击元素可多选')
-    expect(markModeHint().textContent).toContain('按 Esc 键退出')
+    expect(markModeHint().textContent).toContain('按 Esc 清空并退出')
   })
 
   it('adds elements on plain clicks in mark mode without Ctrl and toggles a clicked mark off', async () => {
@@ -192,6 +195,27 @@ describe('element picker: mark mode, notes and marquee', () => {
         ?.elements.map((entry) => entry.selector),
     ).toEqual(['#shop'])
     expect(selectedBoxes()).toHaveLength(1)
+  })
+
+  it('clears live marks and notes on Escape and exits mark mode', async () => {
+    await mount()
+    buttonByAct('mark').click()
+    const buy = document.getElementById('buy')!
+    clickGesture(buy)
+    await flush()
+    ;(marks()[0] as HTMLButtonElement).click()
+    const textarea = shadow()?.querySelector('textarea') as HTMLTextAreaElement
+    textarea.value = 'Clear this note too'
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, composed: true }),
+    )
+    await flush()
+    expect(batches().at(-1)?.elements[0]?.annotation).toBe('Clear this note too')
+
+    dispatchKey('Escape')
+
+    expect(document.getElementById('bc-element-picker')).toBeNull()
+    expect(sent.at(-1)).toMatchObject({ type: 'picker:clear' })
   })
 
   it('removing the last mark clears the stored context', async () => {
@@ -252,6 +276,23 @@ describe('element picker: mark mode, notes and marquee', () => {
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(shadow()?.querySelector('textarea')).toBeNull()
     expect(batches().at(-1)?.elements[0]?.annotation).toBe('')
+  })
+
+  it('does not turn a legacy copy-mode pick into preloaded marks', async () => {
+    contextReply = {
+      ok: true,
+      batch: {
+        batchId: 'legacy-7',
+        url: location.href,
+        elements: [{ selector: '#buy', label: 1, markId: 'mark-copy', annotation: '' }],
+      },
+    }
+    await mount({ resume: true, selectOnly: true })
+    await flush()
+
+    expect(marks()).toHaveLength(0)
+    expect(selectedBoxes()).toHaveLength(0)
+    expect(markModeHint().style.display).toBe('block')
   })
 
   it('resumes saved marks and opens the clicked note editor', async () => {

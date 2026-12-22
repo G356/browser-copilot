@@ -163,6 +163,14 @@ afterEach(() => {
 })
 
 describe('picker bridge: direct screenshot capture', () => {
+  it('does not expose a legacy copy-mode pick as a resumable batch', async () => {
+    await rememberPickedElements(1, [{ ...element('#copied', 1, ''), pickedAt: 1_700_000_000_000 }])
+
+    const result = await handlePickerMessage({ type: 'picker:getContext' }, senderTab())
+
+    expect(result).toEqual({ handled: true, response: { ok: true } })
+  })
+
   it('reuses the matching batch, carries existing marks into the draft, and saves the new screenshot', async () => {
     await rememberPickedBatch(1, existingBatch())
 

@@ -999,16 +999,17 @@ describe('element picker: select-only copy mode', () => {
     expect(document.getElementById('bc-element-picker')).toBeNull()
   })
 
-  it('dismisses with Escape after selecting, keeping the single report', async () => {
+  it('clears the live marks and exits mark mode on Escape', async () => {
     await mountSelectOnly()
     clickGesture(document.getElementById('buy')!)
     expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ type: 'picker:context' })
 
     dispatchKey('Escape')
 
     expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(execCommand).not.toHaveBeenCalled()
-    expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ type: 'picker:context' })
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toMatchObject({ type: 'picker:clear' })
   })
 })

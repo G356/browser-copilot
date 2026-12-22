@@ -1327,8 +1327,11 @@ export type ElementPickerControl = {
   enabled: boolean
   locale: 'en' | 'zh'
   format: ElementPickerFormat
-  /** Pick without copying: the click selects and reports the element, keeps the
-   *  highlight, and the next click or Escape dismisses. */
+  /**
+   * Legacy pick-without-copy flag kept for settings compatibility. The launcher
+   * ignores it: a direct crosshair click always opens the copy picker, while the
+   * hover Mark shortcut is the toolbar-free mark mode.
+   */
   selectOnly: boolean
 }
 
@@ -1353,6 +1356,7 @@ export interface ElementPickerStatusResponse {
   enabled: boolean
   locale: 'en' | 'zh'
   format: ElementPickerFormat
+  /** Legacy setting value; the launcher ignores it for direct crosshair clicks. */
   selectOnly: boolean
   /** Saved crosshair position (center, viewport percentages), when dragged before. */
   position?: { x: number; y: number }

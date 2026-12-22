@@ -1,7 +1,7 @@
 # 元素选择器截图：飞书截图式交互改造
 
 - 日期：2026-12-21
-- 状态：已实现（2026-12-21）；后续补充「Pin 到页面、移动/缩放选区框、准星 hover 快捷动作」见 [2026-12-21-picker-pin-frame-hover-design.md](./2026-12-21-picker-pin-frame-hover-design.md)，本文中“选区完成后不再调整裁剪范围”的约束已被取代。
+- 状态：已实现（2026-12-21）；**2026-12-22 进一步修订：标记模式改为实时会话，Esc 清空标记/批注并退出，直接点击准星恒开复制选择器；页面常驻标记与带标记截图流程按 [2026-12-22-mark-mode-live-esc-clear-design.md](./2026-12-22-mark-mode-live-esc-clear-design.md) 调整。** 后续补充「Pin 到页面、移动/缩放选区框、准星 hover 快捷动作」见 [2026-12-21-picker-pin-frame-hover-design.md](./2026-12-21-picker-pin-frame-hover-design.md)，本文中“选区完成后不再调整裁剪范围”的约束已被取代。
 - 相关：`src/annotator/**`、`src/inpage/element-picker/**`、`src/annotator/overlay.tsx`、`specs/2026-12-21-element-picker-annotations-design.md`
 
 ## 1. 背景与目标

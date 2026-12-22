@@ -36,8 +36,9 @@
  * `selectOnly` set, the picker opens in mark mode: no top toolbar, only a short
  * Escape hint, and every click toggles an element into an ordered
  * multi-selection without a modifier. Dragging a marquee adds everything fully
- * inside it. Ctrl/Cmd+click (or a drag) also enters mark mode from copy mode;
- * Escape exits and leaves the reported marks in place.
+ * inside it. Ctrl/Cmd+click (or a drag) also enters mark mode from copy mode.
+ * Marks and notes are reported live for MCP while marking; Escape discards the
+ * whole mark session and closes the picker.
  *
  * IMPORTANT: this function is serialized via `func.toString()` and run in the
  * page world by chrome.scripting.executeScript. EVERYTHING it uses — styles,
@@ -76,9 +77,9 @@ export interface PickerArgs {
    */
   locale?: 'en' | 'zh'
   /**
-   * Copy mode only: start in mark mode (no copying). Marks, notes and
-   * screenshots stay available to external MCP assistants. Set from the
-   * `elementPickerSelectOnly` setting.
+   * Copy mode only: start in mark mode (no copying). Used by the hover Mark
+   * shortcut and page-annotation resume; a direct crosshair click always opens
+   * the copy picker.
    */
   selectOnly?: boolean
   /**
@@ -257,8 +258,8 @@ export const startPicker: PickerStart = async (args) => {
     close: locale === 'zh' ? '关闭' : 'Close',
     markModeHint:
       locale === 'zh'
-        ? '点击元素可多选 · 按 Esc 键退出'
-        : 'Click elements to select multiple · Press Esc to exit',
+        ? '点击元素可多选 · 按 Esc 清空并退出'
+        : 'Click elements to select multiple · Press Esc to clear and exit',
     addNote: locale === 'zh' ? '加批注' : 'Add note',
     editNote: locale === 'zh' ? '编辑批注' : 'Edit note',
     noteHint:
@@ -707,6 +708,8 @@ export const startPicker: PickerStart = async (args) => {
   let nextLabel = 1
   let activeNoteLabel: number | null = null
   let screenshotBusy = false
+  /** Esc in mark mode is clearing the live session and closing; ignore further input. */
+  let leavingMarkMode = false
   let pressOrigin: { x: number; y: number } | null = null
   let pressActive = false
   let marqueeActive = false
@@ -1912,6 +1915,28 @@ export const startPicker: PickerStart = async (args) => {
     cleanup()
   }
   /** Copy mode is a local action: closing it must not message an editor. */
+  /**
+   * Mark mode is a live session: marks and notes are reported as they are made
+   * so MCP can read them while the picker is open. Esc is the cancel action —
+   * it discards every mark and note, clears the stored batch, and closes.
+   */
+  function exitMarkModeClearing(): void {
+    if (leavingMarkMode) return
+    leavingMarkMode = true
+    // Clear the live session immediately, tell the worker to drop the stored
+    // batch and persistent layer, then close the picker.
+    const hadContext = marks.length > 0 || batchId !== '' || preserveScreenshot
+    marks.splice(0, marks.length)
+    activeNoteLabel = null
+    nextLabel = 1
+    locked = null
+    hovered = null
+    rebuildMarks()
+    updateCommandBar()
+    if (hadContext) void clearStoredContext()
+    cleanup()
+  }
+
   function cancelPick() {
     cleanup()
     if (mode !== 'copy') {
@@ -1929,6 +1954,10 @@ export const startPicker: PickerStart = async (args) => {
     )
     if (editingText) return
     if (e.key === 'Escape') {
+      if (markMode) {
+        exitMarkModeClearing()
+        return
+      }
       cancelPick()
       return
     }
@@ -2055,6 +2084,9 @@ export const startPicker: PickerStart = async (args) => {
   /** Rebind stored marks by selector; unresolvable marks are skipped. */
   function restoreSavedMarks(saved: NonNullable<typeof resumedBatch>): void {
     if (saved.url && saved.url !== location.href) return
+    // A copy-mode pick is a legacy single selection, not a marked batch; never
+    // turn it into preloaded marks when the mark session resumes.
+    if (typeof saved.batchId === 'string' && saved.batchId.startsWith('legacy-')) return
     const rawElements = Array.isArray(saved.elements) ? saved.elements : []
     interface Restorable {
       el: Element

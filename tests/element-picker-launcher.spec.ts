@@ -184,7 +184,9 @@ beforeEach(async () => {
         enabled: true,
         locale: 'en',
         format: 'html',
-        selectOnly: false,
+        // Kept for protocol compatibility; a direct crosshair click must still
+        // open the copy picker.
+        selectOnly: true,
         position: { x: 92, y: 88 },
       }
     }
@@ -299,6 +301,21 @@ describe('element-picker launcher', () => {
     expect(document.getElementById('bc-annotator-overlay')).toBeNull()
     expect(document.documentElement.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('opens the copy picker on a direct crosshair click even when the legacy mark-mode status is true', async () => {
+    const input = document.getElementById('q') as HTMLInputElement
+    input.focus()
+    const button = crosshairButton()
+    button.dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 100 }))
+    button.dispatchEvent(pointer('pointerup', { clientX: 100, clientY: 100 }))
+
+    await vi.waitFor(() => expect(startPickerMock).toHaveBeenCalledTimes(1))
+    expect(startPickerMock.mock.calls[0]?.[0]).toMatchObject({
+      pickerId: 'element-picker',
+      mode: 'copy',
+      selectOnly: false,
+    })
   })
 
   it('reveals the hover menu on crosshair hover and keeps it open while moving into it', async () => {

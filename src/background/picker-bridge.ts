@@ -219,7 +219,10 @@ export async function handlePickerMessage(
 
   if (msg.type === 'picker:getContext') {
     const batch = typeof senderTabId === 'number' ? await getPickedBatch(senderTabId) : undefined
-    return { handled: true, response: { ok: true, ...(batch ? { batch } : {}) } }
+    // Only real marked batches can be resumed. A legacy copy-mode pick is
+    // wrapped as `legacy-<tab>` for MCP reads but is not a mark session.
+    const resumable = batch && !batch.batchId.startsWith('legacy-') ? batch : undefined
+    return { handled: true, response: { ok: true, ...(resumable ? { batch: resumable } : {}) } }
   }
 
   if (msg.type === 'picker:capture') {
