@@ -39,7 +39,7 @@ watch or stay hands-off.
 | Automation  | Marketplace        | Publish, search, and install shared workflows                                                                       | More → Marketplace               |
 | Integration | Feishu / Lark      | Push results to groups; DM the bot to run tasks remotely                                                            | Tasks → Feishu/Lark              |
 | Integration | MCP local access   | Let coding agents such as Claude Code drive your real Chrome                                                        | Settings → Local agent access    |
-| Integration | Element picker     | Copy elements, mark several with live notes for MCP, and capture annotated screenshots                              | More → Settings → Element picker |
+| Integration | Element picker     | Copy elements or select several without copying, and capture annotated screenshots for MCP                          | More → Settings → Element picker |
 | Data        | Table columns      | Define the data table's columns once; block forms pick them; loops see the columns from the start                   | Workflows → Edit → Data table    |
 | Data        | Excel headers      | Multi-row and merged headers become column keys                                                                     | Workflows → Parse Excel          |
 | Data        | Local file storage | Conversations, skills, workflows and the whole settings object saved as real files, beyond the browser's 10MB quota | Settings → Storage location      |
@@ -432,41 +432,34 @@ synced, not encrypted) — use a local model if that's unacceptable.
   anywhere, with or without the minimized icon on screen. Click it, hover to
   highlight, click an element: the CSS selector, the visible text, or the HTML
   (children included) is copied to your clipboard and the element is recorded
-  for the local agent. Hovering the crosshair also reveals **Mark** and
-  **Screenshot** shortcuts; the crosshair's own click always opens the copy
-  picker. Marking starts from **Mark**, from Ctrl/Cmd+click, or by dragging a
-  marquee. In mark mode the top toolbar hides and only a hint remains: every
-  click adds the element to the selection, clicking it again removes it, and a
-  marquee appends everything fully inside — no modifier is needed. Each mark
-  gets a stable number and a note field. Marks, notes and selectors are reported
-  live, so a connected MCP client can read the current selection while the
-  picker is open; pressing Esc discards the marks and notes and exits mark mode.
-  Use the crosshair's **Screenshot** shortcut or the copy picker's Screenshot
-  button to open a Feishu-style editor **overlay in the same tab** (no new tab
-  and no browser window change). Drag to select an area (the rest dims), or
-  click for the full page, and the floating toolbar appears under the selection
-  so you can annotate immediately — rectangle, ellipse, arrow, pen or text, with
-  stroke width/colour controls for shapes and colour for text, plus undo. After
-  release, drag the frame from empty space to move it or drag any of its eight
-  handles to resize it; annotations stay fixed to the screenshot. **Download**
-  saves the image locally; **✓** copies the flattened annotated PNG to the
-  clipboard and commits the screenshot to this browser session in one action.
-  **Pin to page** instead saves the screenshot to MCP without copying and leaves
-  a small draggable preview on the page (click to enlarge, close to dismiss);
-  one preview at a time, and a refresh removes it while the saved screenshot
-  stays readable through MCP. Clipboard writes only work on secure pages
-  (HTTPS); on an HTTP page the screenshot is still available to MCP and the
-  overlay offers Download/Close. There is no separate save-for-MCP step. This
-  first pass covers Feishu's core annotation tools; its label, mosaic, OCR and
-  desktop-only capture features are not included. A connected MCP client can
-  call `read_selected_context` while you are marking to receive the live labels,
-  selectors and notes as text; it returns a saved screenshot as a real MCP image
-  block when one exists — no vision-model summary and no image URL.
-  `read_selected_element` returns the picked element's notes. Reloading or
-  updating the extension hands the current picker to open tabs and retires old
-  picker sessions; if a page is still running an older page script, the
-  screenshot failure prompt asks for one refresh. The workflow editor's picker
-  is a separate tool and keeps its card.
+  for the local agent. With **Select without copying** on, a click only selects
+  and records the element without copying; Ctrl/Cmd+click adds or removes
+  elements in a multi-selection, and an ordinary click or Esc closes the picker.
+  Hovering the crosshair reveals a **Screenshot** shortcut that opens a
+  Feishu-style editor **overlay in the same tab** (no new tab and no browser
+  window change). Drag to select an area (the rest dims), or click for the full
+  page, and the floating toolbar appears under the selection so you can annotate
+  immediately — rectangle, ellipse, arrow, pen or text, with stroke width/colour
+  controls for shapes and colour for text, plus undo. After release, drag the
+  frame from empty space to move it or drag any of its eight handles to resize
+  it; annotations stay fixed to the screenshot. **Download** saves the image
+  locally; **✓** copies the flattened annotated PNG to the clipboard and commits
+  the screenshot to this browser session in one action. **Pin to page** instead
+  saves the screenshot to MCP without copying and leaves a draggable preview at
+  the screenshot's original size and aspect ratio (click to enlarge, close to
+  dismiss); one preview at a time, and a refresh removes it while the saved
+  screenshot stays readable through MCP. Clipboard writes only work on secure
+  pages (HTTPS); on an HTTP page the screenshot is still available to MCP and
+  the overlay offers Download/Close. There is no separate save-for-MCP step.
+  This first pass covers Feishu's core annotation tools; its label, mosaic, OCR
+  and desktop-only capture features are not included. A connected MCP client can
+  call `read_selected_context` to receive the latest picked elements as text
+  and any saved screenshot as a real MCP image block — no vision-model summary
+  and no image URL. `read_selected_element` returns the picked element.
+  Reloading or updating the extension hands the current picker to open tabs and
+  retires old picker sessions; if a page is still running an older page script,
+  the screenshot failure prompt asks for one refresh. The workflow editor's
+  picker is a separate tool and keeps its card.
 - **Long conversations.** Old page reads and oversized tool results are reclaimed
   through a request projection, so the transcript you keep is never rewritten —
   the model is told when a read was retired and can read the page again. When the
@@ -948,17 +941,17 @@ root after build); the file does not need to sit inside the extension folder.
 
 Tools appear as `browser-copilot` MCP tools (`read_current_page`,
 `snapshot_page`, `read_selected_element`, `click`, `fill`, `open_url`, `run_javascript`,
-`recognize_image`, `get_secret`, `use_skill`, …). Elements you mark with the page element picker are available to
-`read_selected_element` — selector, tag, visible text, capped HTML and notes,
+`recognize_image`, `get_secret`, `use_skill`, …). Elements you pick with the page element picker are available to
+`read_selected_element` — selector, tag, visible text and capped HTML,
 with a `target` ready for `click` / `fill`, and a pick from another URL flagged
-as stale. The newer `read_selected_context` tool returns the latest marked batch
-in this connection's browser window and, when you took one, the annotated
+as stale. The newer `read_selected_context` tool returns the latest picked batch
+in this connection's browser window and, when you saved one, the annotated
 screenshot as an MCP `image` content block, so a client that can see images gets
 the user's on-page feedback directly. Security: the adapter binds loopback only;
 an optional shared token keeps other local processes out; passwords are filled
 via `get_secret` without their values ever reaching the model; tools you
 disabled in the extension stay refused even when asked for. Connecting an MCP
-client lets that client read the marks and screenshots you save while it is
+client lets that client read the picks and screenshots you save while it is
 allowed to act in that window.
 The full tool table, per-client config examples, and troubleshooting live in
 [`examples/local-agent/README.md`](examples/local-agent/README.md), with a

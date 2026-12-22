@@ -15,6 +15,11 @@
  * so the local agent can act on it, and only the worker keeps that record
  * (per sender tab, see `element-selection-store`).
  *
+ * `picker:capture` and the `annotator.*` messages back the in-page screenshot
+ * editor: the worker captures the visible tab, keeps a draft, and stores the
+ * committed screenshot on the tab's batch so `read_selected_context` can serve
+ * it to external MCP clients.
+ *
  * @module background/picker-bridge
  */
 
@@ -27,7 +32,6 @@ import {
   deleteScreenshotDraft,
   getPickedBatch,
   getScreenshotDraft,
-  rememberPickedBatch,
   rememberPickedElement,
   rememberPickedElements,
   savePickedScreenshot,
@@ -145,13 +149,9 @@ export async function handlePickerMessage(
     | PickerVerifyMessage
     | { type: 'picker:result' | 'picker:cancel' }
     | { type: 'picker:selection'; selection?: unknown; selections?: unknown }
-    | { type: 'picker:context'; batch?: unknown; preserveScreenshot?: unknown }
-    | { type: 'picker:clear'; batchId?: string }
-    | { type: 'picker:getContext' }
     | {
         type: 'picker:capture'
         batchId?: string
-        useExistingBatch?: unknown
         viewport?: { width?: unknown; height?: unknown }
       }
     | { type: 'annotator.getDraft'; draftId?: string }
@@ -192,37 +192,8 @@ export async function handlePickerMessage(
       } else {
         await rememberPickedElement(senderTabId, msg.selection)
       }
-      // Copy-mode picks are not annotation marks; clear the persistent layer.
-      broadcastMarks(senderTabId, [])
     }
     return { handled: true, response: { ok: true } }
-  }
-
-  if (msg.type === 'picker:context') {
-    if (typeof senderTabId === 'number') {
-      await rememberPickedBatch(senderTabId, msg.batch, {
-        preserveScreenshot: msg.preserveScreenshot === true,
-      })
-      const stored = await getPickedBatch(senderTabId)
-      broadcastMarks(senderTabId, stored?.elements ?? [])
-    }
-    return { handled: true, response: { ok: true } }
-  }
-
-  if (msg.type === 'picker:clear') {
-    if (typeof senderTabId === 'number') {
-      await clearPickedBatch(senderTabId, typeof msg.batchId === 'string' ? msg.batchId : undefined)
-      broadcastMarks(senderTabId, [])
-    }
-    return { handled: true, response: { ok: true } }
-  }
-
-  if (msg.type === 'picker:getContext') {
-    const batch = typeof senderTabId === 'number' ? await getPickedBatch(senderTabId) : undefined
-    // Only real marked batches can be resumed. A legacy copy-mode pick is
-    // wrapped as `legacy-<tab>` for MCP reads but is not a mark session.
-    const resumable = batch && !batch.batchId.startsWith('legacy-') ? batch : undefined
-    return { handled: true, response: { ok: true, ...(resumable ? { batch: resumable } : {}) } }
   }
 
   if (msg.type === 'picker:capture') {
@@ -257,14 +228,9 @@ export async function handlePickerMessage(
         handled: true,
         response: {
           ok: false,
-          error:
-            'The marked selection was replaced before this screenshot was saved. Capture again.',
+          error: 'The page context changed before this screenshot was saved. Capture again.',
         },
       }
-    }
-    if (typeof draft.sourceTabId === 'number') {
-      const updated = await getPickedBatch(draft.sourceTabId)
-      broadcastMarks(draft.sourceTabId, updated?.elements ?? [])
     }
     await deleteScreenshotDraft(draftId)
     return { handled: true, response: { ok: true } }
@@ -290,16 +256,6 @@ function newId(prefix: string): string {
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2)}`
   return `${prefix}-${uuid}`
-}
-
-/** Push the tab's current marks to the page-level annotation layer. */
-function broadcastMarks(tabId: number, elements: PickedBatch['elements']): void {
-  if (typeof tabId !== 'number') return
-  void chrome.tabs
-    .sendMessage(tabId, { type: 'elementPicker.marks', marks: elements }, { frameId: 0 })
-    .catch(() => {
-      /* the page may have navigated or the overlay closed */
-    })
 }
 
 /** Ask the source tab's content script to mount the screenshot editor overlay. */
@@ -331,14 +287,13 @@ async function openOverlay(
 
 /**
  * Captures the source tab's visible viewport and opens the editor overlay there.
- * The picker has already hidden its own UI; the worker verifies the tab is
+ * The launcher has already hidden its own UI; the worker verifies the tab is
  * still active before `captureVisibleTab` so a fast tab switch cannot put a
- * different page's pixels next to these marks.
+ * different page's pixels next to stale page context.
  */
 async function captureAndOpenEditor(
   msg: {
     batchId?: string
-    useExistingBatch?: unknown
     viewport?: { width?: unknown; height?: unknown }
   },
   senderTab?: chrome.tabs.Tab,
@@ -377,28 +332,13 @@ async function captureAndOpenEditor(
     if (!batch || batch.batchId !== requestedBatchId) {
       return {
         ok: false,
-        error: 'The marked selection changed while capturing — try the screenshot again.',
+        error: 'The page context changed while capturing — try the screenshot again.',
       }
-    }
-  } else if (msg.useExistingBatch === true) {
-    // Direct capture from the crosshair: keep the tab's marks (and batch
-    // identity) as long as they belong to the page being captured. A batch
-    // left over from another URL is stale marks, so drop it and capture with
-    // an empty context instead of leaking old selectors into this screenshot.
-    // `getPickedBatch` also wraps a legacy copy-mode selection as `legacy-<tab>`;
-    // that shape cannot be updated by the editor's save, so it is not reusable.
-    const existing = await getPickedBatch(tab.id)
-    if (existing && existing.url === (tab.url ?? '') && !existing.batchId.startsWith('legacy-')) {
-      batch = existing
-    } else {
-      await clearPickedBatch(tab.id)
-      broadcastMarks(tab.id, [])
     }
   } else {
     // A screenshot with no marks is a fresh context: a batch left from an
     // older picker session must not silently ride along in the editor.
     await clearPickedBatch(tab.id)
-    broadcastMarks(tab.id, [])
   }
   const batchId = batch?.batchId ?? (requestedBatchId || newId('batch'))
   const elements = batch?.elements ?? []

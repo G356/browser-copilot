@@ -2,8 +2,10 @@
  * Page-level pinned screenshot preview.
  *
  * Pinning from the screenshot editor saves the image to the MCP batch and
- * closes the editor; this layer keeps a small draggable card on the page so
- * the user can see what was pinned. One card at a time — a new pin replaces
+ * closes the editor; this layer keeps a draggable card on the page so the user
+ * can see what was pinned. The image is shown at its natural size with its
+ * aspect ratio preserved (never shrunk to a fixed thumbnail; only capped to
+ * the viewport so it stays on screen). One card at a time — a new pin replaces
  * the old image. Clicking the card opens an enlarged preview; the card and
  * preview are hidden while the picker, editor or a capture is active so they
  * never end up in a screenshot.
@@ -109,8 +111,8 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
   }
 
   const cardSize = (): { width: number; height: number } => ({
-    width: card?.offsetWidth || CARD_FALLBACK_WIDTH,
-    height: card?.offsetHeight || CARD_FALLBACK_HEIGHT,
+    width: card?.offsetWidth || cardImage?.naturalWidth || CARD_FALLBACK_WIDTH,
+    height: card?.offsetHeight || cardImage?.naturalHeight || CARD_FALLBACK_HEIGHT,
   })
 
   const placeCard = (): void => {
@@ -268,7 +270,9 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
     cardImage.dataset.role = 'pinned-image'
     cardImage.alt = ''
     cardImage.draggable = false
-    cardImage.className = 'block max-h-[220px] max-w-[280px] object-contain'
+    // Natural size with the intrinsic aspect ratio; only the viewport bounds
+    // cap it, so a pinned screenshot is never shrunk to a fixed thumbnail.
+    cardImage.className = 'block h-auto w-auto max-h-[100vh] max-w-[100vw] object-contain'
     expandButton.appendChild(cardImage)
 
     closeButton = document.createElement('button')
@@ -298,7 +302,7 @@ export function createPickerPinnedLayer(options: PickerPinnedLayerOptions): Pick
     viewerImage.alt = ''
     viewerImage.draggable = false
     viewerImage.className =
-      'block max-h-[85vh] max-w-[90vw] select-none rounded-lg border border-border bg-panel object-contain shadow-menu'
+      'block h-auto w-auto max-h-[90vh] max-w-[90vw] select-none rounded-lg border border-border bg-panel object-contain shadow-menu'
     viewerPanel.appendChild(viewerImage)
     viewerClose = document.createElement('button')
     viewerClose.type = 'button'

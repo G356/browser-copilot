@@ -1328,17 +1328,10 @@ export type ElementPickerControl = {
   locale: 'en' | 'zh'
   format: ElementPickerFormat
   /**
-   * Legacy pick-without-copy flag kept for settings compatibility. The launcher
-   * ignores it: a direct crosshair click always opens the copy picker, while the
-   * hover Mark shortcut is the toolbar-free mark mode.
+   * Copy mode only: click to select without copying. Set from the
+   * `elementPickerSelectOnly` setting; the launcher passes it to the picker.
    */
   selectOnly: boolean
-}
-
-/** Worker → launcher: the tab's latest marked elements (notes included). */
-export interface ElementPickerMarksUpdate {
-  type: 'elementPicker.marks'
-  marks: PickedElement[]
 }
 
 /** Worker → launcher: show the screenshot editor as an overlay in this tab. */
@@ -1348,20 +1341,17 @@ export interface AnnotatorOpenControl {
 }
 
 /** Every worker → launcher message the content script handles. */
-export type ElementPickerTabControl =
-  ElementPickerControl | ElementPickerMarksUpdate | AnnotatorOpenControl
+export type ElementPickerTabControl = ElementPickerControl | AnnotatorOpenControl
 
 /** Reply to `elementPicker.status`. */
 export interface ElementPickerStatusResponse {
   enabled: boolean
   locale: 'en' | 'zh'
   format: ElementPickerFormat
-  /** Legacy setting value; the launcher ignores it for direct crosshair clicks. */
+  /** `elementPickerSelectOnly`: click to select without copying. */
   selectOnly: boolean
   /** Saved crosshair position (center, viewport percentages), when dragged before. */
   position?: { x: number; y: number }
-  /** Latest marks for this tab, when they still belong to the current URL. */
-  marks?: PickedElement[]
 }
 
 /**
@@ -1460,22 +1450,10 @@ export interface PickedScreenshotSave {
   screenshot: PickedScreenshot
 }
 
-/** Picker → worker: persist the current mark session. */
-export interface PickerContextMessage {
-  type: 'picker:context'
-  batch: PickedBatch
-}
-
-/** Picker → worker: capture the source tab and open the editor. */
+/** Picker/launcher → worker: capture the source tab and open the editor. */
 export interface PickerCaptureMessage {
   type: 'picker:capture'
   batchId?: string
-  /**
-   * With no `batchId`, reuse the tab's current batch (marks + batch identity)
-   * instead of starting an empty context. Used by the crosshair's direct
-   * Screenshot action, which must carry the marks the user already made.
-   */
-  useExistingBatch?: boolean
   viewport: { width: number; height: number }
 }
 

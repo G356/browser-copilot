@@ -714,7 +714,7 @@ describe('element picker: copy mode copies on the click', () => {
     expect(toast?.shadowRoot?.textContent).toContain('chars')
   })
 
-  it('Ctrl/Cmd+click enters mark mode; plain clicks then toggle the multi-selection', async () => {
+  it('Ctrl/Cmd+click selects multiple without copying in the default copy mode', async () => {
     await mountCopy()
     const buy = document.getElementById('buy')!
     const blank = document.getElementById('blank')!
@@ -727,32 +727,18 @@ describe('element picker: copy mode copies on the click', () => {
     expect(execCommand).not.toHaveBeenCalled()
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(sent[2]).toMatchObject({
-      type: 'picker:context',
-      batch: {
-        elements: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
-      },
+      selections: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
     })
     expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(3)
 
-    controlClickGesture(blank)
-    expect(sent[3]).toMatchObject({
-      type: 'picker:context',
-      batch: { elements: [{ selector: '#buy' }, { selector: '#shop' }] },
-    })
+    clickGesture(blank, { ctrlKey: true })
+    expect(sent[3]).toMatchObject({ selections: [{ selector: '#buy' }, { selector: '#shop' }] })
 
-    clickGesture(blank)
+    clickGesture(shop)
     await flushCopy()
-    expect(document.getElementById('bc-element-picker')).not.toBeNull()
-    expect(execCommand).not.toHaveBeenCalled()
-    expect(sent[4]).toMatchObject({
-      type: 'picker:context',
-      batch: {
-        elements: [{ selector: '#buy' }, { selector: '#shop' }, { selector: '#blank' }],
-      },
-    })
-    dispatchKey('Escape')
     expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(execCommand).not.toHaveBeenCalled()
+    expect(sent).toHaveLength(4)
   })
 
   it('never selects the crosshair that armed it', async () => {
@@ -867,6 +853,7 @@ describe('element picker: select-only copy mode', () => {
   const mountSelectOnly = (args: Partial<PickerArgs> = {}) =>
     startPicker({ pickerId: 'h2', mode: 'copy', selectOnly: true, ...args })
   const pickCard = () => card()?.querySelector('.pick-card') as HTMLElement
+  const highlight = () => card()?.querySelector('.pick-highlight') as HTMLElement
   let copied = ''
   let execCommand: ReturnType<typeof vi.fn>
 
@@ -902,16 +889,16 @@ describe('element picker: select-only copy mode', () => {
     expect(pageSaw).toEqual([])
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(pickCard().style.display).toBe('none')
-    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
+    expect(highlight().style.display).toBe('block')
     expect(document.getElementById('bc-element-picker-toast')).toBeNull()
     expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({
-      type: 'picker:context',
-      batch: { elements: [{ selector: '#buy', tag: 'button', id: 'buy', text: 'Buy' }] },
+      type: 'picker:selection',
+      selections: [{ selector: '#buy', tag: 'button', id: 'buy', text: 'Buy' }],
     })
   })
 
-  it('plain clicks and Ctrl/Cmd+click toggle an ordered multi-selection with one highlight per element', async () => {
+  it('Ctrl/Cmd+click toggles an ordered multi-selection with one highlight per element', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'click', () => pageSaw.push('click'))
@@ -926,25 +913,22 @@ describe('element picker: select-only copy mode', () => {
 
     expect(sent).toHaveLength(3)
     expect(sent[2]).toMatchObject({
-      type: 'picker:context',
-      batch: {
-        elements: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
-      },
+      type: 'picker:selection',
+      selections: [{ selector: '#buy' }, { selector: '#blank' }, { selector: '#shop' }],
     })
     expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(3)
 
     controlClickGesture(blank)
 
     expect(sent[3]).toMatchObject({
-      type: 'picker:context',
-      batch: { elements: [{ selector: '#buy' }, { selector: '#shop' }] },
+      selections: [{ selector: '#buy' }, { selector: '#shop' }],
     })
     expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(2)
     expect(pageSaw).toEqual([])
     expect(execCommand).not.toHaveBeenCalled()
   })
 
-  it('keeps the selection while the mouse moves, then adds to it on the next click', async () => {
+  it('keeps the selection while the mouse moves, then dismisses on the next click', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'click', () => pageSaw.push('click'))
@@ -952,23 +936,18 @@ describe('element picker: select-only copy mode', () => {
     clickGesture(document.getElementById('buy')!)
     dispatchMouse(document.getElementById('shop')!, 'mousemove')
 
-    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
+    expect(highlight().style.display).toBe('block')
     expect(sent).toHaveLength(1)
 
     clickGesture(document.getElementById('shop')!)
 
-    expect(document.getElementById('bc-element-picker')).not.toBeNull()
-    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(2)
-    expect(sent[1]).toMatchObject({
-      type: 'picker:context',
-      batch: { elements: [{ selector: '#buy' }, { selector: '#shop' }] },
-    })
+    expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(pageSaw).toEqual([])
     expect(execCommand).not.toHaveBeenCalled()
-    dispatchKey('Escape')
+    expect(sent).toHaveLength(1)
   })
 
-  it('selects with Enter and keeps the session open, never pressing the page', async () => {
+  it('selects with Enter, then dismisses with the next Enter, never pressing the page', async () => {
     await mountSelectOnly()
     const pageSaw: string[] = []
     onPage(document, 'keydown', () => pageSaw.push('keydown'))
@@ -978,15 +957,13 @@ describe('element picker: select-only copy mode', () => {
 
     expect(document.getElementById('bc-element-picker')).not.toBeNull()
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ type: 'picker:context' })
+    expect(sent[0]).toMatchObject({ type: 'picker:selection' })
     expect(execCommand).not.toHaveBeenCalled()
-    expect(card()?.querySelectorAll('[data-role="selected-highlight"]')).toHaveLength(1)
 
     dispatchKey('Enter')
-    expect(document.getElementById('bc-element-picker')).not.toBeNull()
-    expect(sent).toHaveLength(1)
+
+    expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(pageSaw).toEqual([])
-    dispatchKey('Escape')
   })
 
   it('cancels on Escape without copying or reporting', async () => {
@@ -999,17 +976,16 @@ describe('element picker: select-only copy mode', () => {
     expect(document.getElementById('bc-element-picker')).toBeNull()
   })
 
-  it('clears the live marks and exits mark mode on Escape', async () => {
+  it('dismisses with Escape after selecting, keeping the single report', async () => {
     await mountSelectOnly()
     clickGesture(document.getElementById('buy')!)
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ type: 'picker:context' })
 
     dispatchKey('Escape')
 
     expect(document.getElementById('bc-element-picker')).toBeNull()
     expect(execCommand).not.toHaveBeenCalled()
-    expect(sent).toHaveLength(2)
-    expect(sent[1]).toMatchObject({ type: 'picker:clear' })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ type: 'picker:selection' })
   })
 })

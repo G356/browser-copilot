@@ -1,11 +1,11 @@
 /**
  * Crosshair hover actions and the direct-capture error toast.
  *
- * Hovering the picker crosshair reveals Mark / Screenshot shortcuts without
- * changing the crosshair's own click-to-copy behaviour. The menu sits in its
- * own shadow root, so the crosshair's press guard never swallows its buttons
- * and page CSS cannot restyle it. The launcher owns the show/hide timing
- * (hover, drag, resize, picker/overlay/capture state).
+ * Hovering the picker crosshair reveals a Screenshot shortcut without
+ * changing the crosshair's own click-to-copy/select behaviour. The menu sits
+ * in its own shadow root, so the crosshair's press guard never swallows its
+ * button and page CSS cannot restyle it. The launcher owns the show/hide
+ * timing (hover, drag, resize, picker/overlay/capture state).
  *
  * A direct capture failure has no open picker to own a toast, so this module
  * also renders the localized capture-failure toast.
@@ -23,11 +23,9 @@ const HIDE_DELAY_MS = 180
 const TOAST_DURATION_MS = 4200
 const VIEWPORT_MARGIN = 8
 const MENU_GAP = 8
-const MENU_FALLBACK_WIDTH = 168
+const MENU_FALLBACK_WIDTH = 108
 const MENU_FALLBACK_HEIGHT = 52
 
-const MARK_ICON =
-  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
 const SCREENSHOT_ICON =
   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>'
 const ERROR_ICON =
@@ -39,7 +37,6 @@ export interface PickerHoverActionsOptions {
   /** Tailwind CSS already scoped for a shadow root (`:root` → `:host`). */
   uiCss: string
   getLocale: () => PickerLocale
-  onMark: () => void
   onScreenshot: () => void
 }
 
@@ -59,7 +56,6 @@ export interface PickerHoverActions {
 export function createPickerHoverActions(options: PickerHoverActionsOptions): PickerHoverActions {
   let host: HTMLDivElement | null = null
   let menu: HTMLDivElement | null = null
-  let markLabel: HTMLSpanElement | null = null
   let screenshotLabel: HTMLSpanElement | null = null
   let visible = false
   let hideTimer: number | null = null
@@ -92,13 +88,7 @@ export function createPickerHoverActions(options: PickerHoverActionsOptions): Pi
   const applyLabels = (): void => {
     if (!menu) return
     const t = messages()
-    menu.setAttribute('aria-label', t.elementPickerHoverGroup)
-    const markButton = menu.querySelector<HTMLButtonElement>('[data-hover-act="mark"]')
-    if (markButton) {
-      markButton.setAttribute('aria-label', t.elementPickerHoverMark)
-      markButton.title = t.elementPickerHoverMark
-    }
-    if (markLabel) markLabel.textContent = t.elementPickerHoverMark
+    menu.setAttribute('aria-label', t.elementPickerHoverScreenshot)
     const screenshotButton = menu.querySelector<HTMLButtonElement>('[data-hover-act="screenshot"]')
     if (screenshotButton) {
       screenshotButton.setAttribute('aria-label', t.elementPickerHoverScreenshot)
@@ -134,7 +124,7 @@ export function createPickerHoverActions(options: PickerHoverActionsOptions): Pi
     }, HIDE_DELAY_MS)
   }
 
-  const createButton = (act: 'mark' | 'screenshot', icon: string): HTMLButtonElement => {
+  const createButton = (act: 'screenshot', icon: string): HTMLButtonElement => {
     const button = document.createElement('button')
     button.type = 'button'
     button.dataset.hoverAct = act
@@ -145,8 +135,7 @@ export function createPickerHoverActions(options: PickerHoverActionsOptions): Pi
     iconSpan.innerHTML = icon
     const label = document.createElement('span')
     button.append(iconSpan, label)
-    if (act === 'mark') markLabel = label
-    else screenshotLabel = label
+    screenshotLabel = label
     return button
   }
 
@@ -165,15 +154,15 @@ export function createPickerHoverActions(options: PickerHoverActionsOptions): Pi
     menu = document.createElement('div')
     menu.dataset.role = 'hover-menu'
     menu.setAttribute('role', 'group')
-    // Above the marks layer (2147483645) and pinned card (2147483646), level
-    // with the crosshair (2147483647; this host mounts after it).
+    // Above the pinned card (2147483646), level with the crosshair
+    // (2147483647; this host mounts after it).
     menu.className =
       'pointer-events-auto fixed z-[2147483647] inline-flex items-center gap-1 rounded-lg border border-border bg-panel/95 p-1 font-sans text-ink shadow-menu backdrop-blur'
-    menu.append(createButton('mark', MARK_ICON), createButton('screenshot', SCREENSHOT_ICON))
+    menu.append(createButton('screenshot', SCREENSHOT_ICON))
     shadow.appendChild(menu)
 
     // The menu is an extension control: page click handlers must not react to
-    // choosing Mark/Screenshot (the crosshair's own guard cannot see this host).
+    // choosing Screenshot (the crosshair's own guard cannot see this host).
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup'] as const) {
       menu.addEventListener(type, (event) => event.stopPropagation())
     }
@@ -185,8 +174,7 @@ export function createPickerHoverActions(options: PickerHoverActionsOptions): Pi
       if (!button) return
       const act = button.getAttribute('data-hover-act')
       hide()
-      if (act === 'mark') options.onMark()
-      else if (act === 'screenshot') options.onScreenshot()
+      if (act === 'screenshot') options.onScreenshot()
     })
     menu.addEventListener('pointerenter', cancelHide)
     menu.addEventListener('pointerleave', hideSoon)
@@ -271,7 +259,6 @@ export function createPickerHoverActions(options: PickerHoverActionsOptions): Pi
       toastHost?.remove()
       host = null
       menu = null
-      markLabel = null
       screenshotLabel = null
       toastHost = null
       toastText = null

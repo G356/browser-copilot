@@ -694,7 +694,7 @@ export const TOOLS: WireTool[] = [
     function: {
       name: 'read_selected_element',
       description:
-        'Read the elements picked with the Cogflo crosshair: `elements` and aligned `targets` carry selectors, tags, text, capped HTML and `annotation`; the first keeps `target`. Ctrl/Cmd+click or drag selects multiple. `stale` means the tab navigated. Read-only.',
+        'Read the elements picked with the Cogflo crosshair: `elements` and aligned `targets` carry selectors, tags, text and capped HTML; the first keeps `target`. Ctrl/Cmd+click or select-without-copy selects multiple. `stale` means the tab navigated. Read-only.',
       parameters: { type: 'object', properties: {} },
     },
   },

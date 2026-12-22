@@ -6,36 +6,28 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
-### Added — Live page marks and annotated screenshots for MCP assistants
+### Added — Page screenshots for MCP assistants
 
-The page element picker can now enter a live mark session without copying. In
-mark mode every click toggles an element into a multi-selection (click again to
-remove it) and a marquee appends everything fully inside — no Ctrl/Cmd modifier
-is needed. The top toolbar hides while marking and a hint reminds the user that
-Esc discards the marks and notes and exits. Marks, notes and selectors are
-reported as they are made, so external assistants can read the live feedback
-over MCP while the picker is open. The crosshair's own click always opens the
-copy picker (the old "Start directly in mark mode" setting was removed); hovering
-the crosshair offers Mark and Screenshot shortcuts. Use the Screenshot shortcut
-(or the copy picker's screenshot action) to open a Feishu-style editor overlay
-in the same tab: drag to select an area (or click for the full page) and
-annotate immediately from the floating toolbar — rectangle, ellipse, arrow, pen
-and text, with stroke width/colour controls and undo. After release, the
-selected frame can be moved from empty space or resized from eight handles, with
-annotations staying fixed to the screenshot. **Download** saves the image
-locally; **✓** copies the flattened annotated PNG to the clipboard and commits
-the screenshot to the browser session in one action; **Pin to page** saves it to
-MCP without copying and leaves a small draggable preview on the page (click to
-enlarge, close to dismiss); one card at a time, and a refresh removes the card
-while the saved screenshot remains readable through MCP. The new MCP tool
-`read_selected_context` returns the latest picked batch in the connected
-assistant's browser window as a text block plus a standard MCP image block when
-a screenshot exists, so external assistants such as WorkBuddy can read the
-feedback directly. (This pass covers Feishu's core annotation tools; its label,
-mosaic, OCR and desktop-only capture features are not included.) Reloading or
-updating the extension hands the current picker to open tabs and retires old
-picker sessions; if an older page script is still in control, the screenshot
-error asks for one refresh.
+Hovering the crosshair element picker now offers a single **Screenshot**
+shortcut. It opens a Feishu-style editor overlay in the same tab: drag to
+select an area (or click for the full page) and annotate immediately from the
+floating toolbar — rectangle, ellipse, arrow, pen and text, with stroke
+width/colour controls and undo. After release, the selected frame can be moved
+from empty space or resized from eight handles, with annotations staying fixed
+to the screenshot. **Download** saves the image locally; **✓** copies the
+flattened annotated PNG to the clipboard and commits the screenshot to the
+browser session in one action; **Pin to page** saves it to MCP without copying
+and leaves a draggable preview at the screenshot's original size and aspect
+ratio (click to enlarge, close to dismiss); one card at a time, and a refresh
+removes the card while the saved screenshot remains readable through MCP. The
+new MCP tool `read_selected_context` returns the latest picked batch in the
+connected assistant's browser window as a text block plus a standard MCP image
+block when a screenshot exists. Mark mode returns to the earlier select-without-
+copy behaviour: direct crosshair clicks follow the "Select without copying"
+setting again, and the hover Mark shortcut, notes, marquee and live mark
+context were removed. Reloading or updating the extension hands the current
+picker to open tabs and retires old picker sessions; if an older page script is
+still in control, the screenshot error asks for one refresh.
 
 ### Fixed — Editing a long prompt no longer jumps the edit form to the top
 

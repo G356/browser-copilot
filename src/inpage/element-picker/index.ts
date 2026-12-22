@@ -33,12 +33,10 @@
  * Copy mode never draws the card: the dim overlay and the highlight are the
  * whole UI. An ordinary click copies the payload, reports the element to the
  * worker (`picker:selection` → `read_selected_element`) and closes. With
- * `selectOnly` set, the picker opens in mark mode: no top toolbar, only a short
- * Escape hint, and every click toggles an element into an ordered
- * multi-selection without a modifier. Dragging a marquee adds everything fully
- * inside it. Ctrl/Cmd+click (or a drag) also enters mark mode from copy mode.
- * Marks and notes are reported live for MCP while marking; Escape discards the
- * whole mark session and closes the picker.
+ * `selectOnly` set, that click instead SELECTS without copying and stays open.
+ * In either mode, Ctrl/Cmd+click toggles multiple elements without copying; an
+ * ordinary next click or Escape dismisses, so a local agent reads exactly what
+ * the user marked.
  *
  * IMPORTANT: this function is serialized via `func.toString()` and run in the
  * page world by chrome.scripting.executeScript. EVERYTHING it uses — styles,
@@ -77,23 +75,11 @@ export interface PickerArgs {
    */
   locale?: 'en' | 'zh'
   /**
-   * Copy mode only: start in mark mode (no copying). Used by the hover Mark
-   * shortcut and page-annotation resume; a direct crosshair click always opens
-   * the copy picker.
+   * Copy mode only: click to select without copying. The first click reports the
+   * element and keeps the overlay and the highlight on it; the next click or
+   * Escape dismisses. Set from the `elementPickerSelectOnly` setting.
    */
   selectOnly?: boolean
-  /**
-   * Tailwind-compiled CSS for the new picker chrome. Injected into the shadow
-   * root by the caller (a serialized function cannot import its own CSS).
-   */
-  uiCss?: string
-  /**
-   * Reopen on the tab's stored marks (edit mode) instead of an empty session.
-   * Used by the persistent page-annotation chips.
-   */
-  resume?: boolean
-  /** With `resume`: immediately open this mark's note editor (label). */
-  focusNote?: number
 }
 
 /** Entry signature used by chrome.scripting.executeScript({ func }). */
@@ -109,35 +95,7 @@ export const startPicker: PickerStart = async (args) => {
     multiple = false,
     locale = 'en',
     selectOnly = false,
-    uiCss = '',
-    resume = false,
-    focusNote,
   } = args
-
-  // Fetch before building the UI so the resumed marks are in place on the very
-  // first paint. The background owns the batch; the page only gets the copy.
-  let resumedBatch:
-    | {
-        batchId?: string
-        url?: string
-        screenshot?: unknown
-        elements?: Array<{
-          selector?: unknown
-          label?: unknown
-          markId?: unknown
-          annotation?: unknown
-        }>
-      }
-    | undefined
-  if (resume) {
-    try {
-      const response = (await chrome.runtime.sendMessage({ type: 'picker:getContext' })) as
-        { ok?: boolean; batch?: typeof resumedBatch } | undefined
-      if (response?.ok && response.batch) resumedBatch = response.batch
-    } catch {
-      /* the picker still opens as an empty mark session */
-    }
-  }
 
   // --- styles (inlined so the serialized function is self-contained) --------
   const PICKER_STYLES = `
@@ -251,33 +209,6 @@ export const startPicker: PickerStart = async (args) => {
     copyFailed: locale === 'zh' ? '复制失败，请重试' : 'Copy failed — please retry',
     selectionLimit: locale === 'zh' ? '最多同时选择 10 个元素' : 'Select up to 10 elements',
     innerTextOption: locale === 'zh' ? 'Include innerText（按文案限定）' : 'Include innerText',
-    mark: locale === 'zh' ? '标记' : 'Mark',
-    marking: locale === 'zh' ? '标记中' : 'Marking',
-    screenshot: locale === 'zh' ? '截图' : 'Screenshot',
-    clear: locale === 'zh' ? '清除' : 'Clear',
-    close: locale === 'zh' ? '关闭' : 'Close',
-    markModeHint:
-      locale === 'zh'
-        ? '点击元素可多选 · 按 Esc 清空并退出'
-        : 'Click elements to select multiple · Press Esc to clear and exit',
-    addNote: locale === 'zh' ? '加批注' : 'Add note',
-    editNote: locale === 'zh' ? '编辑批注' : 'Edit note',
-    noteHint:
-      locale === 'zh'
-        ? '点别处或 Ctrl/Cmd+Enter 保存 · Esc 取消'
-        : 'Click away or Ctrl/Cmd+Enter saves · Esc cancels',
-    notePlaceholder: locale === 'zh' ? '写下要怎么修改…' : 'Describe the change…',
-    removeConfirm:
-      locale === 'zh'
-        ? '移除这个标记会丢掉它的批注。继续吗？'
-        : 'Removing this mark discards its note. Continue?',
-    markedCount: (count: number): string =>
-      locale === 'zh' ? `已标记 ${count} 个` : `${count} marked`,
-    screenshotFailed: locale === 'zh' ? '截图失败' : 'Screenshot failed',
-    screenshotReloadHint:
-      locale === 'zh'
-        ? '如果刚更新过扩展，请刷新页面后重试'
-        : 'If the extension was just updated, refresh the page and try again',
   }
 
   // --- selector builder (mirrors build-selector.ts; inlined for injection) ---
@@ -558,14 +489,6 @@ export const startPicker: PickerStart = async (args) => {
   host.id = 'bc-element-picker'
   host.style.all = 'initial'
   const root = host.attachShadow({ mode: 'open' })
-  // New chrome uses Tailwind utilities compiled by the caller; the legacy card
-  // below keeps its own stylesheet. Load utilities first so the legacy rules
-  // still win for the untouched card.
-  if (uiCss) {
-    const uiStyle = document.createElement('style')
-    uiStyle.textContent = uiCss
-    root.appendChild(uiStyle)
-  }
   const style = document.createElement('style')
   style.textContent = PICKER_STYLES
   root.appendChild(style)
@@ -623,44 +546,7 @@ export const startPicker: PickerStart = async (args) => {
       <div class="pick-hint" data-role="hint" style="display:none">${STRINGS.hint}</div>
       <div class="pick-note" data-role="note" style="display:none"></div>
     </div>`
-  const TOOL_BUTTON_CLASS =
-    'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-default disabled:opacity-50'
-  const notesLayer = document.createElement('div')
-  notesLayer.className = 'pointer-events-none fixed inset-0 z-[2147483648]'
-  const marqueeBox = document.createElement('div')
-  marqueeBox.className =
-    'pointer-events-none fixed z-[2147483647] hidden rounded-sm border-2 border-dashed border-accent bg-accent-soft'
-  let commandBar: HTMLDivElement | null = null
-  let markHintEl: HTMLDivElement | null = null
-  let markButton: HTMLButtonElement | null = null
-  let clearButton: HTMLButtonElement | null = null
-  let markCountEl: HTMLSpanElement | null = null
-  if (mode === 'copy') {
-    commandBar = document.createElement('div')
-    commandBar.dataset.role = 'command-strip'
-    commandBar.className =
-      'pointer-events-auto fixed left-1/2 top-3 z-[2147483648] flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-panel/95 p-1 text-xs text-ink shadow-menu'
-    commandBar.innerHTML = `
-      <button type="button" data-pick-act="mark" class="${TOOL_BUTTON_CLASS}">${STRINGS.mark}</button>
-      <button type="button" data-pick-act="screenshot" class="${TOOL_BUTTON_CLASS}">${STRINGS.screenshot}</button>
-      <span data-pick-role="count" class="px-1.5 text-faint"></span>
-      <button type="button" data-pick-act="clear" class="${TOOL_BUTTON_CLASS}">${STRINGS.clear}</button>
-      <button type="button" data-pick-act="close" title="${STRINGS.close}" aria-label="${STRINGS.close}" class="${TOOL_BUTTON_CLASS} px-1.5">${ICON.close}</button>`
-    markButton = commandBar.querySelector<HTMLButtonElement>('[data-pick-act="mark"]')
-    clearButton = commandBar.querySelector<HTMLButtonElement>('[data-pick-act="clear"]')
-    markCountEl = commandBar.querySelector<HTMLSpanElement>('[data-pick-role="count"]')
-
-    markHintEl = document.createElement('div')
-    markHintEl.dataset.role = 'mark-mode-hint'
-    markHintEl.setAttribute('role', 'status')
-    markHintEl.className =
-      'pointer-events-none fixed left-1/2 top-3 z-[2147483648] max-w-[calc(100vw-16px)] -translate-x-1/2 rounded-lg border border-border bg-panel/95 px-3 py-1.5 text-center text-xs text-muted shadow-menu'
-    markHintEl.textContent = STRINGS.markModeHint
-    markHintEl.style.display = 'none'
-  }
-  rootEl.append(overlay, selectionHighlights, highlight, card, notesLayer, marqueeBox)
-  if (commandBar) rootEl.appendChild(commandBar)
-  if (markHintEl) rootEl.appendChild(markHintEl)
+  rootEl.append(overlay, selectionHighlights, highlight, card)
   root.appendChild(rootEl)
   document.documentElement.appendChild(host)
 
@@ -691,37 +577,11 @@ export const startPicker: PickerStart = async (args) => {
 
   let locked: Element | null = null
   let hovered: Element | null = null
+  const selectedElements: Element[] = []
+  /** Copy mode: a persistent selection was reported already, so the next
+   *  ordinary click only dismisses instead of selecting again. */
+  let selectionReported = false
   let curSelector = initial
-  interface MarkedElement {
-    el: Element
-    label: number
-    markId: string
-    note: string
-  }
-  const marks: MarkedElement[] = []
-  /** Copy mode starts copying unless the setting asks to start marking. */
-  let markMode = mode === 'copy' && selectOnly
-  /** Identity of the current marked batch; created with the first mark. */
-  let batchId = ''
-  /** Editing recovered marks keeps their previous screenshot, marked stale. */
-  let preserveScreenshot = false
-  let nextLabel = 1
-  let activeNoteLabel: number | null = null
-  let screenshotBusy = false
-  /** Esc in mark mode is clearing the live session and closing; ignore further input. */
-  let leavingMarkMode = false
-  let pressOrigin: { x: number; y: number } | null = null
-  let pressActive = false
-  let marqueeActive = false
-  let marqueeJustEnded = false
-  let noteWasCancelled = false
-  interface MarkDom {
-    box: HTMLDivElement
-    anchor: HTMLButtonElement
-  }
-  const markDom = new Map<number, MarkDom>()
-  let noteEditorEl: HTMLDivElement | null = null
-  let noteEditorMark: MarkedElement | null = null
   /**
    * The broad selector and match set the current pin was chosen from. Present
    * only when the short build matched several elements and pinning produced a
@@ -783,12 +643,7 @@ export const startPicker: PickerStart = async (args) => {
   const MAX_REPORTED_HTML = 20_000
   const MAX_SELECTED_ELEMENTS = 10
 
-  function boundsOf(el: Element) {
-    const r = el.getBoundingClientRect()
-    return { x: r.left, y: r.top, width: r.width, height: r.height }
-  }
-
-  function selectionPayload(el: Element, mark?: MarkedElement) {
+  function selectionPayload(el: Element) {
     const text = visibleTextOf(el)
     const html = el.outerHTML
     return {
@@ -802,14 +657,6 @@ export const startPicker: PickerStart = async (args) => {
       url: location.href,
       title: document.title,
       pickedAt: Date.now(),
-      ...(mark
-        ? {
-            markId: mark.markId,
-            label: mark.label,
-            annotation: mark.note,
-            bounds: boundsOf(el),
-          }
-        : {}),
     }
   }
 
@@ -821,548 +668,31 @@ export const startPicker: PickerStart = async (args) => {
     }
   }
 
-  function sendSelectionAwait(
-    message: Record<string, unknown>,
-  ): Promise<{ ok: boolean; error?: string }> {
-    try {
-      return chrome.runtime
-        .sendMessage(message)
-        .then((response: { ok?: unknown; error?: unknown } | undefined) => {
-          if (response?.ok === false) {
-            return {
-              ok: false,
-              ...(typeof response.error === 'string' && response.error
-                ? { error: response.error }
-                : {}),
-            }
-          }
-          return { ok: true }
-        })
-        .catch((error: unknown) => ({
-          ok: false,
-          ...(error instanceof Error && error.message ? { error: error.message } : {}),
-        }))
-    } catch (error) {
-      return Promise.resolve({
-        ok: false,
-        ...(error instanceof Error && error.message ? { error: error.message } : {}),
-      })
-    }
-  }
-
   /** Copy mode reports on every pick, whether or not the clipboard accepted it. */
   function reportSelection(el: Element): void {
     sendSelection({ type: 'picker:selection', selection: selectionPayload(el) })
   }
 
-  function newMarkId(prefix: string): string {
-    const uuid =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`
-    return `${prefix}-${uuid}`
-  }
-
-  function ensureBatchId(): string {
-    if (!batchId) batchId = newMarkId('batch')
-    return batchId
-  }
-
-  function markBatch() {
-    if (marks.length === 0) return null
-    return {
-      batchId: ensureBatchId(),
-      url: location.href,
-      title: document.title,
-      updatedAt: Date.now(),
-      elements: marks.map((mark) => selectionPayload(mark.el, mark)),
-    }
-  }
-
-  function reportMarkBatch(): Promise<{ ok: boolean; error?: string }> {
-    const batch = markBatch()
-    if (!batch) return Promise.resolve({ ok: true })
-    return sendSelectionAwait({
-      type: 'picker:context',
-      batch,
-      ...(preserveScreenshot ? { preserveScreenshot: true } : {}),
+  /** Select-only changes replace the worker's whole ordered selection atomically. */
+  function reportSelections(): void {
+    sendSelection({
+      type: 'picker:selection',
+      selections: selectedElements.map(selectionPayload),
     })
-  }
-
-  function clearStoredContext(): Promise<{ ok: boolean; error?: string }> {
-    const previous = batchId
-    batchId = ''
-    preserveScreenshot = false
-    return sendSelectionAwait({
-      type: 'picker:clear',
-      ...(previous ? { batchId: previous } : {}),
-    })
-  }
-
-  function updateCommandBar(): void {
-    if (commandBar) commandBar.style.display = markMode ? 'none' : 'flex'
-    if (markHintEl) markHintEl.style.display = markMode ? 'block' : 'none'
-    if (!commandBar) return
-    if (markButton) {
-      markButton.textContent = markMode ? STRINGS.marking : STRINGS.mark
-      markButton.setAttribute('aria-pressed', markMode ? 'true' : 'false')
-      markButton.className =
-        TOOL_BUTTON_CLASS +
-        (markMode ? ' bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent' : '')
-    }
-    if (markCountEl) markCountEl.textContent = marks.length ? STRINGS.markedCount(marks.length) : ''
-    if (clearButton) clearButton.disabled = marks.length === 0 && !batchId && !markMode
-  }
-
-  function hasAnnotatedMark(list: MarkedElement[]): boolean {
-    return list.some((mark) => mark.note.trim() !== '')
-  }
-
-  function confirmDropNotes(dropped: MarkedElement[]): boolean {
-    if (!hasAnnotatedMark(dropped)) return true
-    try {
-      return window.confirm(STRINGS.removeConfirm)
-    } catch {
-      return true
-    }
-  }
-
-  function enterMarkMode(): void {
-    if (markMode) return
-    markMode = true
-    batchId = ''
-    nextLabel = 1
-    marks.splice(0, marks.length)
-    activeNoteLabel = null
-    updateCommandBar()
-    rebuildMarks()
-  }
-
-  function addMark(el: Element): boolean {
-    if (marks.some((mark) => mark.el === el)) return true
-    if (marks.length >= MAX_SELECTED_ELEMENTS) {
-      showCopiedToast(STRINGS.selectionLimit, true)
-      return false
-    }
-    ensureBatchId()
-    marks.push({
-      el,
-      label: nextLabel++,
-      markId: newMarkId('mark'),
-      note: '',
-    })
-    return true
-  }
-
-  function toggleMark(el: Element): void {
-    const index = marks.findIndex((mark) => mark.el === el)
-    if (index >= 0) {
-      const removed = marks[index]
-      if (!removed || !confirmDropNotes([removed])) return
-      marks.splice(index, 1)
-      if (activeNoteLabel === removed.label) activeNoteLabel = null
-    } else if (!addMark(el)) {
-      return
-    }
-    locked = null
-    hovered = null
-    rebuildMarks()
-    updateCommandBar()
-    if (marks.length === 0) void clearStoredContext()
-    else void reportMarkBatch()
-  }
-
-  function clearMarks(): void {
-    marks.splice(0, marks.length)
-    activeNoteLabel = null
-    nextLabel = 1
-    locked = null
-    hovered = null
-    rebuildMarks()
-    updateCommandBar()
-    void clearStoredContext()
-  }
-
-  function layoutMarks(): void {
-    for (const mark of marks) {
-      const dom = markDom.get(mark.label)
-      if (!dom) continue
-      const el = mark.el
-      if (!el.isConnected) {
-        dom.box.style.display = 'none'
-        dom.anchor.style.display = 'none'
-        continue
-      }
-      const r = el.getBoundingClientRect()
-      if (r.width <= 0 && r.height <= 0) {
-        dom.box.style.display = 'none'
-        dom.anchor.style.display = 'none'
-        continue
-      }
-      dom.box.style.display = 'block'
-      dom.box.style.top = `${r.top}px`
-      dom.box.style.left = `${r.left}px`
-      dom.box.style.width = `${r.width}px`
-      dom.box.style.height = `${r.height}px`
-      dom.anchor.style.display = 'inline-flex'
-      const anchorWidth = dom.anchor.offsetWidth || 100
-      const anchorHeight = dom.anchor.offsetHeight || 24
-      const top =
-        r.top - anchorHeight - 6 >= 4
-          ? r.top - anchorHeight - 6
-          : Math.min(window.innerHeight - anchorHeight - 4, r.bottom + 4)
-      dom.anchor.style.top = `${Math.max(4, Math.min(top, window.innerHeight - anchorHeight - 4))}px`
-      dom.anchor.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - anchorWidth - 4))}px`
-    }
-    if (noteEditorEl && noteEditorMark && noteEditorMark.el.isConnected) {
-      positionNoteEditor(noteEditorMark.el)
-    }
-  }
-
-  function positionNoteEditor(el: Element): void {
-    if (!noteEditorEl) return
-    const r = el.getBoundingClientRect()
-    const width = noteEditorEl.offsetWidth || 288
-    const height = noteEditorEl.offsetHeight || 120
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
-    let top = r.bottom + 8
-    if (top + height > window.innerHeight - 8) top = Math.max(8, r.top - height - 8)
-    noteEditorEl.style.left = `${left}px`
-    noteEditorEl.style.top = `${top}px`
-  }
-
-  function finishNoteEditor(save: boolean): void {
-    if (activeNoteLabel === null) return
-    const mark = marks.find((entry) => entry.label === activeNoteLabel)
-    const textarea = noteEditorEl?.querySelector('textarea')
-    const value = textarea?.value ?? ''
-    const previous = mark?.note ?? ''
-    activeNoteLabel = null
-    noteEditorEl = null
-    noteEditorMark = null
-    if (save && mark) {
-      mark.note = value.replace(/\r\n?/g, '\n').trim().slice(0, 1000)
-    }
-    noteWasCancelled = false
-    rebuildMarks()
-    updateCommandBar()
-    if (save && mark && mark.note !== previous) void reportMarkBatch()
-  }
-
-  function openNoteEditor(label: number): void {
-    if (activeNoteLabel !== null) finishNoteEditor(true)
-    const mark = marks.find((entry) => entry.label === label)
-    if (!mark) return
-    activeNoteLabel = label
-    noteWasCancelled = false
-    rebuildMarks()
-  }
-
-  function mountNoteEditor(): void {
-    if (activeNoteLabel === null) return
-    const mark = marks.find((entry) => entry.label === activeNoteLabel)
-    if (!mark || !mark.el.isConnected) return
-    const editor = document.createElement('div')
-    editor.className =
-      'pointer-events-auto fixed z-[2147483649] w-72 max-w-[calc(100vw-16px)] rounded-lg border border-border bg-panel p-2 text-xs text-ink shadow-menu'
-    const textarea = document.createElement('textarea')
-    textarea.value = mark.note
-    textarea.maxLength = 1000
-    textarea.rows = 3
-    textarea.placeholder = STRINGS.notePlaceholder
-    textarea.setAttribute('aria-label', STRINGS.editNote)
-    textarea.className =
-      'h-20 w-full resize-none rounded-md border border-border bg-sunken p-1.5 text-xs text-ink outline-none'
-    const hint = document.createElement('div')
-    hint.className = 'mt-1 text-[11px] text-faint'
-    hint.textContent = STRINGS.noteHint
-    editor.append(textarea, hint)
-    notesLayer.appendChild(editor)
-    noteEditorEl = editor
-    noteEditorMark = mark
-    positionNoteEditor(mark.el)
-
-    let composing = false
-    let closed = false
-    const close = (save: boolean): void => {
-      if (closed) return
-      closed = true
-      finishNoteEditor(save)
-    }
-    textarea.addEventListener('compositionstart', () => {
-      composing = true
-    })
-    textarea.addEventListener('compositionend', () => {
-      composing = false
-    })
-    textarea.addEventListener('keydown', (e) => {
-      e.stopPropagation()
-      if (composing || e.isComposing || e.keyCode === 229) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        noteWasCancelled = true
-        close(false)
-        return
-      }
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault()
-        close(true)
-      }
-    })
-    textarea.addEventListener('keyup', (e) => e.stopPropagation())
-    textarea.addEventListener('blur', () => {
-      if (noteWasCancelled) {
-        noteWasCancelled = false
-        close(false)
-      } else {
-        close(true)
-      }
-    })
-    textarea.focus({ preventScroll: true })
-    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
-  }
-
-  function rebuildMarks(): void {
-    if (mode !== 'copy') return
-    selectionHighlights.replaceChildren()
-    notesLayer.replaceChildren()
-    markDom.clear()
-    noteEditorEl = null
-    noteEditorMark = null
-    for (const mark of marks) {
-      const box = document.createElement('div')
-      box.className = 'pick-highlight'
-      box.dataset.role = 'selected-highlight'
-      selectionHighlights.appendChild(box)
-      const anchor = document.createElement('button')
-      anchor.type = 'button'
-      anchor.dataset.noteLabel = String(mark.label)
-      anchor.className =
-        'pointer-events-auto fixed inline-flex max-w-64 items-center gap-1 rounded-md border border-border bg-panel/95 px-1.5 py-1 text-xs text-ink shadow-menu backdrop-blur hover:bg-hover'
-      const badge = document.createElement('span')
-      badge.className =
-        'inline-flex h-4 min-w-4 items-center justify-center rounded bg-accent px-1 text-[10px] font-semibold text-on-accent'
-      badge.textContent = String(mark.label)
-      const preview = document.createElement('span')
-      preview.className = 'max-w-48 truncate'
-      preview.textContent = mark.note || STRINGS.addNote
-      anchor.title = mark.note ? `${STRINGS.editNote}: ${mark.note}` : STRINGS.addNote
-      anchor.append(badge, preview)
-      notesLayer.appendChild(anchor)
-      markDom.set(mark.label, { box, anchor })
-    }
-    layoutMarks()
-    if (activeNoteLabel !== null) mountNoteEditor()
   }
 
   /** Copy mode has no card: selected boxes persist while the aim gets a preview. */
   function refreshCopy() {
-    if (activeNoteLabel !== null) {
-      layoutMarks()
-      return
-    }
-    rebuildMarks()
+    selectionHighlights.replaceChildren()
+    selectedElements.forEach((el) => {
+      const box = document.createElement('div')
+      box.className = 'pick-highlight'
+      box.dataset.role = 'selected-highlight'
+      highlightEl(el, box)
+      selectionHighlights.appendChild(box)
+    })
     const aimed = target()
-    highlightEl(aimed && !marks.some((mark) => mark.el === aimed) ? aimed : null)
-  }
-
-  // --- marquee -------------------------------------------------------------
-  const MARQUEE_THRESHOLD = 4
-
-  /** The page background is a marquee start, never a copy/mark target. */
-  function isPageRoot(el: Element | null): boolean {
-    if (!el) return false
-    const tag = el.tagName.toLowerCase()
-    return tag === 'html' || tag === 'body' || tag === 'head'
-  }
-
-  function insideOurOverlay(el: Element): boolean {
-    if (el === host || host.contains(el)) return true
-    let node: Element | null = el
-    while (node) {
-      if (
-        node.id === 'bc-element-picker-launcher' ||
-        node.id === 'bc-element-picker' ||
-        node.id === 'browser-copilot-floating-host'
-      ) {
-        return true
-      }
-      node = node.parentElement
-    }
-    return false
-  }
-
-  function isAncestorAcrossShadow(ancestor: Element, child: Element): boolean {
-    let node: Node | null = child
-    while (node) {
-      if (node === ancestor) return true
-      if (node.parentNode) {
-        node = node.parentNode
-        continue
-      }
-      const shadow = node as ShadowRoot
-      if (shadow.host) {
-        node = shadow.host
-        continue
-      }
-      break
-    }
-    return false
-  }
-
-  /** Elements a marquee would mark: fully inside, rendered, meaningful, one per branch. */
-  function marqueeTargets(rect: {
-    left: number
-    top: number
-    right: number
-    bottom: number
-  }): Element[] {
-    const all: Element[] = []
-    for (const openRoot of openRoots()) {
-      try {
-        openRoot.querySelectorAll('*').forEach((entry) => all.push(entry))
-      } catch {
-        /* the root vanished mid-walk */
-      }
-    }
-    const interactiveTags = new Set([
-      'a',
-      'button',
-      'input',
-      'select',
-      'textarea',
-      'label',
-      'summary',
-      'details',
-      'video',
-      'audio',
-    ])
-    const replacedTags = new Set(['img', 'svg', 'canvas', 'video', 'picture', 'object', 'embed'])
-    const skippedTags = new Set([
-      'html',
-      'body',
-      'head',
-      'script',
-      'style',
-      'meta',
-      'link',
-      'title',
-      'noscript',
-      'template',
-    ])
-    const meaningful: Element[] = []
-    for (const el of all) {
-      if (insideOurOverlay(el)) continue
-      const tag = el.tagName.toLowerCase()
-      if (skippedTags.has(tag)) continue
-      const r = el.getBoundingClientRect()
-      if (r.width <= 0 || r.height <= 0) continue
-      if (
-        r.left < rect.left - 1 ||
-        r.top < rect.top - 1 ||
-        r.right > rect.right + 1 ||
-        r.bottom > rect.bottom + 1
-      ) {
-        continue
-      }
-      let computed: CSSStyleDeclaration
-      try {
-        computed = getComputedStyle(el)
-      } catch {
-        continue
-      }
-      if (
-        computed.display === 'none' ||
-        computed.visibility === 'hidden' ||
-        computed.visibility === 'collapse' ||
-        computed.opacity === '0'
-      ) {
-        continue
-      }
-      const hasDirectText = Array.from(el.childNodes).some(
-        (node) => node.nodeType === 3 && (node.textContent || '').trim().length > 0,
-      )
-      const role = (el.getAttribute('role') || '').toLowerCase()
-      const interactive =
-        interactiveTags.has(tag) ||
-        role === 'button' ||
-        role === 'link' ||
-        role === 'checkbox' ||
-        role === 'radio' ||
-        role === 'option' ||
-        role === 'tab' ||
-        el.hasAttribute('contenteditable')
-      const background = computed.backgroundColor
-      const painted =
-        (background !== '' && background !== 'transparent' && background !== 'rgba(0, 0, 0, 0)') ||
-        (computed.backgroundImage && computed.backgroundImage !== 'none') ||
-        computed.boxShadow !== 'none' ||
-        parseFloat(computed.borderTopWidth) > 0 ||
-        parseFloat(computed.borderLeftWidth) > 0
-      if (!interactive && !hasDirectText && !replacedTags.has(tag) && !painted) continue
-      meaningful.push(el)
-    }
-    return meaningful.filter(
-      (el) => !meaningful.some((other) => other !== el && isAncestorAcrossShadow(other, el)),
-    )
-  }
-
-  function applyMarqueeTargets(targets: Element[]): void {
-    if (targets.length === 0) return
-    if (!markMode) {
-      markMode = true
-      batchId = ''
-      nextLabel = 1
-      marks.splice(0, marks.length)
-    }
-    // Mark mode is multi-select by default: a marquee appends its targets and
-    // never needs Shift to keep the elements that are already marked.
-    let truncated = false
-    for (const el of targets) {
-      if (marks.some((mark) => mark.el === el)) continue
-      if (marks.length >= MAX_SELECTED_ELEMENTS) {
-        truncated = true
-        break
-      }
-      addMark(el)
-    }
-    locked = null
-    hovered = null
-    rebuildMarks()
-    updateCommandBar()
-    void reportMarkBatch()
-    if (truncated) showCopiedToast(STRINGS.selectionLimit, true)
-  }
-
-  function marqueeRect(clientX: number, clientY: number) {
-    if (!pressOrigin) return null
-    const left = Math.min(pressOrigin.x, clientX)
-    const top = Math.min(pressOrigin.y, clientY)
-    return {
-      left,
-      top,
-      right: Math.max(pressOrigin.x, clientX),
-      bottom: Math.max(pressOrigin.y, clientY),
-    }
-  }
-
-  function updateMarqueeBox(clientX: number, clientY: number): void {
-    const rect = marqueeRect(clientX, clientY)
-    if (!rect) return
-    marqueeBox.style.display = 'block'
-    marqueeBox.style.left = `${rect.left}px`
-    marqueeBox.style.top = `${rect.top}px`
-    marqueeBox.style.width = `${rect.right - rect.left}px`
-    marqueeBox.style.height = `${rect.bottom - rect.top}px`
-  }
-
-  function stopMarquee(): void {
-    marqueeActive = false
-    marqueeBox.style.display = 'none'
-    marqueeBox.style.left = '0px'
-    marqueeBox.style.top = '0px'
-    marqueeBox.style.width = '0px'
-    marqueeBox.style.height = '0px'
+    highlightEl(aimed && !selectedElements.includes(aimed) ? aimed : null)
   }
 
   function refresh() {
@@ -1521,8 +851,7 @@ export const startPicker: PickerStart = async (args) => {
   const eventTarget = (e: MouseEvent): Element | null => {
     const path = e.composedPath?.()
     const first = path && path[0]
-    if (first instanceof Element) return first
-    return document.elementFromPoint?.(e.clientX, e.clientY) ?? null
+    return (first as Element) ?? document.elementFromPoint(e.clientX, e.clientY)
   }
   // Our own UI (the picker card lives in `host`'s open shadow root): any event
   // whose path passes through `host` belongs to the card. Takes `Event` because
@@ -1545,17 +874,6 @@ export const startPicker: PickerStart = async (args) => {
     return path.some((node) => node instanceof Element && node.id === 'bc-element-picker-launcher')
   }
   const onMove = (e: MouseEvent) => {
-    if (mode === 'copy') {
-      if (locked || activeNoteLabel !== null || marqueeActive) return
-      const aimed = eventTarget(e)
-      hovered =
-        aimed &&
-        (aimed === card || card.contains(aimed) || host.contains(aimed) || isPageRoot(aimed))
-          ? null
-          : aimed
-      highlightEl(hovered && !marks.some((mark) => mark.el === hovered) ? hovered : null)
-      return
-    }
     if (locked) return
     const aimed = eventTarget(e)
     hovered =
@@ -1583,23 +901,14 @@ export const startPicker: PickerStart = async (args) => {
     e.stopImmediatePropagation()
   }
   const lockTo = (e: MouseEvent) => {
+    const additive = e.ctrlKey || e.metaKey
+    // An ordinary press after the first report only dismisses; a modified press
+    // still aims so it can toggle another element in the selection.
+    if (mode === 'copy' && selectionReported && !additive) return
     const el = eventTarget(e)
     if (!el || el === host || host.contains(el)) return
-    // In copy/mark mode the page background is where a marquee starts, never
-    // something to mark: selecting <html>/<body> would replace real marks with
-    // a full-page target. The workflow picker keeps its old permissive aim.
-    if (mode === 'copy' && isPageRoot(el)) return
     locked = el
-    if (mode !== 'copy') refresh()
-  }
-  /** Copy/mark mode: remember where a drag began so a long press can marquee. */
-  const beginPress = (e: MouseEvent): void => {
-    if (mode !== 'copy' || screenshotBusy) return
-    if (isOurUi(e) || isLauncherPress(e)) return
-    if (!pressActive) {
-      pressOrigin = { x: e.clientX, y: e.clientY }
-      pressActive = true
-    }
+    refresh()
   }
   // The trailing mousedown/click of a press we already locked on must not
   // re-lock: by then the page may have moved the DOM under the cursor.
@@ -1613,15 +922,11 @@ export const startPicker: PickerStart = async (args) => {
     }
     sawPointerPress = true
     sawAdditiveContextMenu = false
-    // A fresh press is always a new gesture; only the trailing click of the
-    // drag just finished must stay suppressed.
-    marqueeJustEnded = false
     // Card presses are let through before anything else — the old guard order
     // killed the card's own confirm/cancel handlers and stranded the spinner.
     if (isOurUi(e)) return
     swallowPress(e)
     lockTo(e)
-    beginPress(e)
   }
   const onMouseDown = (e: MouseEvent) => {
     if (isLauncherPress(e)) {
@@ -1629,13 +934,9 @@ export const startPicker: PickerStart = async (args) => {
       return
     }
     sawMousePress = true
-    if (!sawPointerPress) marqueeJustEnded = false
     if (isOurUi(e)) return
     swallowPress(e)
-    if (!sawPointerPress) {
-      lockTo(e)
-      beginPress(e)
-    }
+    if (!sawPointerPress) lockTo(e)
   }
   const onClick = (e: MouseEvent) => {
     if (isLauncherPress(e)) {
@@ -1650,10 +951,6 @@ export const startPicker: PickerStart = async (args) => {
     sawAdditiveContextMenu = false
     if (isOurUi(e)) return
     swallowPress(e)
-    if (marqueeJustEnded) {
-      marqueeJustEnded = false
-      return
-    }
     if (contextMenuHandled) return
     // A click with no press at all (a synthetic `el.click()`) still picks.
     if (!pressed) lockTo(e)
@@ -1676,155 +973,65 @@ export const startPicker: PickerStart = async (args) => {
     if (!pressed) lockTo(e)
     commitCopy(e)
   }
-
-  /** A drag past the threshold becomes a marquee; a shorter press stays a click. */
-  const onDragMove = (e: MouseEvent): void => {
-    if (mode !== 'copy' || !pressActive || !pressOrigin) return
-    if (!marqueeActive) {
-      const dx = e.clientX - pressOrigin.x
-      const dy = e.clientY - pressOrigin.y
-      if (Math.sqrt(dx * dx + dy * dy) <= MARQUEE_THRESHOLD) return
-      marqueeActive = true
-      if (!markMode) {
-        markMode = true
-        batchId = ''
-        nextLabel = 1
-        marks.splice(0, marks.length)
-        activeNoteLabel = null
-        updateCommandBar()
-      }
-      locked = null
-      hovered = null
-      highlightEl(null)
-    }
-    updateMarqueeBox(e.clientX, e.clientY)
-  }
-
-  const onDragEnd = (e: MouseEvent): void => {
-    if (mode !== 'copy') return
-    if (!pressActive) return
-    const wasMarquee = marqueeActive
-    const origin = pressOrigin
-    pressActive = false
-    pressOrigin = null
-    if (!wasMarquee || !origin) return
-    const rect = {
-      left: Math.min(origin.x, e.clientX),
-      top: Math.min(origin.y, e.clientY),
-      right: Math.max(origin.x, e.clientX),
-      bottom: Math.max(origin.y, e.clientY),
-    }
-    stopMarquee()
-    marqueeActive = false
-    locked = null
-    hovered = null
-    highlightEl(null)
-    marqueeJustEnded = true
-    if (rect) {
-      const targets = marqueeTargets(rect)
-      applyMarqueeTargets(targets)
-    }
-  }
-
-  const onWindowBlur = (): void => {
-    if (mode !== 'copy' || screenshotBusy) return
-    if (marqueeActive) stopMarquee()
-    pressActive = false
-    pressOrigin = null
-    marqueeJustEnded = false
-  }
-
-  function waitForPaint(): Promise<void> {
-    return new Promise((resolve) => {
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      } else {
-        setTimeout(resolve, 40)
-      }
-    })
-  }
-
   /**
-   * Copy-mode screenshot with an empty context: hide all picker UI and ask the
-   * worker to capture the source tab and open the editor overlay. Captures that
-   * should carry marks go through the crosshair Screenshot shortcut instead.
-   * Failure restores the picker.
+   * An ordinary click copies and closes, except in select-only mode where it
+   * selects and stays open. Ctrl/Cmd+click always toggles a multi-selection
+   * without copying; the next ordinary click or Escape closes that selection.
    */
-  async function captureScreenshot(): Promise<void> {
-    if (mode !== 'copy' || screenshotBusy) return
-    screenshotBusy = true
-    if (activeNoteLabel !== null) finishNoteEditor(true)
-    host.style.display = 'none'
-    if (launcherHost instanceof HTMLElement) launcherHost.style.visibility = 'hidden'
-    await waitForPaint()
-    let response: { ok?: boolean; error?: string } | undefined
-    try {
-      response = (await chrome.runtime.sendMessage({
-        type: 'picker:capture',
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-      })) as { ok?: boolean; error?: string } | undefined
-    } catch {
-      response = undefined
-    }
-    if (response?.ok) {
+  function commitCopy(e?: MouseEvent): void {
+    const additive = e?.ctrlKey === true || e?.metaKey === true
+    if (selectionReported && !additive) {
       cleanup()
       return
     }
-    host.style.display = ''
-    screenshotBusy = false
-    showCopiedToast(
-      response?.error
-        ? `${STRINGS.screenshotFailed}: ${response.error}`
-        : `${STRINGS.screenshotFailed}: ${STRINGS.screenshotReloadHint}`,
-      true,
-    )
-  }
-
-  /**
-   * Copy mode: an ordinary click copies and closes. Mark mode (or a modified
-   * click, which enters it) toggles the element into the multi-selection; no
-   * modifier is needed once mark mode is active. A drag is finalized by
-   * `finishMarquee`, never here.
-   */
-  function commitCopy(e?: MouseEvent): void {
-    if (mode !== 'copy' || screenshotBusy) return
-    const additive = e?.ctrlKey === true || e?.metaKey === true
     const el = target()
-    if (!el || isPageRoot(el)) {
-      locked = null
+    if (!el) return
+    if (additive) {
+      const existingIndex = selectedElements.indexOf(el)
+      if (existingIndex < 0 && selectedElements.length >= MAX_SELECTED_ELEMENTS) {
+        locked = selectedElements[selectedElements.length - 1] ?? null
+        hovered = null
+        refreshCopy()
+        showCopiedToast(STRINGS.selectionLimit, true)
+        return
+      }
+      if (existingIndex >= 0) selectedElements.splice(existingIndex, 1)
+      else selectedElements.push(el)
+      selectionReported = true
+      locked = selectedElements[selectedElements.length - 1] ?? null
       hovered = null
+      reportSelections()
+      refreshCopy()
       return
     }
-    if (!markMode && !additive) {
-      const value = copyValueFor(el)
-      // Capture the element BEFORE touching the clipboard: a clipboard refusal
-      // (or a focus change) must never cost us the element the user picked.
-      reportSelection(el)
-      const tag = el.tagName.toLowerCase()
-      const size = value.length.toLocaleString()
-      void (async () => {
-        const copied = await copyPlainText(value)
-        cleanup()
-        showCopiedToast(
-          copied
-            ? copyFormat === 'selector'
-              ? STRINGS.copiedSelector(size)
-              : copyFormat === 'text'
-                ? STRINGS.copiedText(size, tag)
-                : STRINGS.copiedHtml(size, tag)
-            : STRINGS.copyFailed,
-          !copied,
-        )
-      })()
+    if (selectOnly) {
+      selectionReported = true
+      selectedElements.splice(0, selectedElements.length, el)
+      reportSelections()
+      refreshCopy()
       return
     }
-    if (!markMode) enterMarkMode()
-    toggleMark(el)
-    locked = null
-    hovered = null
-    updateHint()
+    const value = copyValueFor(el)
+    // Capture the element BEFORE touching the clipboard: a clipboard refusal
+    // (or a focus change) must never cost us the element the user picked.
+    reportSelection(el)
+    const tag = el.tagName.toLowerCase()
+    const size = value.length.toLocaleString()
+    void (async () => {
+      const copied = await copyPlainText(value)
+      cleanup()
+      showCopiedToast(
+        copied
+          ? copyFormat === 'selector'
+            ? STRINGS.copiedSelector(size)
+            : copyFormat === 'text'
+              ? STRINGS.copiedText(size, tag)
+              : STRINGS.copiedHtml(size, tag)
+          : STRINGS.copyFailed,
+        !copied,
+      )
+    })()
   }
-
   /**
    * Mirrors src/lib/clipboard.ts. This function is serialized into the page, so
    * it cannot import the shared helper; execCommand runs inside the click
@@ -1893,7 +1100,7 @@ export const startPicker: PickerStart = async (args) => {
     const label = toastRoot.querySelector('[data-role="toast-text"]')
     if (label) label.textContent = text
     document.documentElement.appendChild(toastHost)
-    setTimeout(() => toastHost.remove(), isError ? 4200 : 1800)
+    setTimeout(() => toastHost.remove(), 1800)
   }
 
   /** Select mode: the card's commit, shared by the button and the Enter key. */
@@ -1915,28 +1122,6 @@ export const startPicker: PickerStart = async (args) => {
     cleanup()
   }
   /** Copy mode is a local action: closing it must not message an editor. */
-  /**
-   * Mark mode is a live session: marks and notes are reported as they are made
-   * so MCP can read them while the picker is open. Esc is the cancel action —
-   * it discards every mark and note, clears the stored batch, and closes.
-   */
-  function exitMarkModeClearing(): void {
-    if (leavingMarkMode) return
-    leavingMarkMode = true
-    // Clear the live session immediately, tell the worker to drop the stored
-    // batch and persistent layer, then close the picker.
-    const hadContext = marks.length > 0 || batchId !== '' || preserveScreenshot
-    marks.splice(0, marks.length)
-    activeNoteLabel = null
-    nextLabel = 1
-    locked = null
-    hovered = null
-    rebuildMarks()
-    updateCommandBar()
-    if (hadContext) void clearStoredContext()
-    cleanup()
-  }
-
   function cancelPick() {
     cleanup()
     if (mode !== 'copy') {
@@ -1944,20 +1129,7 @@ export const startPicker: PickerStart = async (args) => {
     }
   }
   const onKey = (e: KeyboardEvent) => {
-    if (screenshotBusy) return
-    const path = e.composedPath?.() ?? []
-    const editingText = path.some(
-      (node) =>
-        node instanceof HTMLTextAreaElement ||
-        node instanceof HTMLInputElement ||
-        (node instanceof HTMLElement && node.isContentEditable),
-    )
-    if (editingText) return
     if (e.key === 'Escape') {
-      if (markMode) {
-        exitMarkModeClearing()
-        return
-      }
       cancelPick()
       return
     }
@@ -1972,32 +1144,6 @@ export const startPicker: PickerStart = async (args) => {
     }
     confirmPick()
   }
-
-  if (commandBar) {
-    commandBar.addEventListener('click', (e) => {
-      e.stopPropagation()
-      const btn = (e.target as Element | null)?.closest?.('[data-pick-act]') as HTMLElement | null
-      if (!btn) return
-      const act = btn.dataset.pickAct
-      if (act === 'mark') {
-        enterMarkMode()
-      } else if (act === 'screenshot') {
-        void captureScreenshot()
-      } else if (act === 'clear') {
-        clearMarks()
-      } else if (act === 'close') {
-        cancelPick()
-      }
-    })
-  }
-  notesLayer.addEventListener('click', (e) => {
-    const btn = (e.target as Element | null)?.closest?.('[data-note-label]') as HTMLElement | null
-    if (!btn) return
-    e.preventDefault()
-    e.stopPropagation()
-    const label = Number(btn.dataset.noteLabel)
-    if (Number.isFinite(label)) openNoteEditor(label)
-  })
 
   card.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')
@@ -2081,103 +1227,17 @@ export const startPicker: PickerStart = async (args) => {
     true,
   )
 
-  /** Rebind stored marks by selector; unresolvable marks are skipped. */
-  function restoreSavedMarks(saved: NonNullable<typeof resumedBatch>): void {
-    if (saved.url && saved.url !== location.href) return
-    // A copy-mode pick is a legacy single selection, not a marked batch; never
-    // turn it into preloaded marks when the mark session resumes.
-    if (typeof saved.batchId === 'string' && saved.batchId.startsWith('legacy-')) return
-    const rawElements = Array.isArray(saved.elements) ? saved.elements : []
-    interface Restorable {
-      el: Element
-      label: number
-      markId: string
-      note: string
-    }
-    const found: Restorable[] = []
-    for (const raw of rawElements) {
-      if (!raw || typeof raw.selector !== 'string' || !raw.selector) continue
-      let el: Element | undefined
-      try {
-        el = matchesOf(raw.selector, false).find((entry) => entry !== host && !host.contains(entry))
-      } catch {
-        el = undefined
-      }
-      if (!el) continue
-      const rawLabel =
-        typeof raw.label === 'number' && Number.isInteger(raw.label) && raw.label > 0
-          ? raw.label
-          : 0
-      found.push({
-        el,
-        label: rawLabel,
-        markId: typeof raw.markId === 'string' && raw.markId ? raw.markId : newMarkId('mark'),
-        note:
-          typeof raw.annotation === 'string'
-            ? raw.annotation.replace(/\r\n?/g, '\n').trim().slice(0, 1000)
-            : '',
-      })
-    }
-    if (found.length === 0) return
-
-    // Keep stored labels when unique; assign fresh ones only to collisions or
-    // legacy marks. nextLabel always continues above the whole set so new
-    // marks never reuse a visible number.
-    const used = new Set<number>()
-    let maxLabel = 0
-    for (const entry of found) {
-      if (entry.label > 0 && !used.has(entry.label)) {
-        used.add(entry.label)
-        maxLabel = Math.max(maxLabel, entry.label)
-      } else {
-        entry.label = 0
-      }
-    }
-    for (const entry of found) {
-      if (entry.label === 0) {
-        maxLabel += 1
-        entry.label = maxLabel
-        used.add(entry.label)
-      }
-    }
-    for (const entry of found.slice(0, MAX_SELECTED_ELEMENTS)) {
-      marks.push(entry)
-    }
-    nextLabel = maxLabel + 1
-    batchId = typeof saved.batchId === 'string' ? saved.batchId : batchId
-    preserveScreenshot = Boolean(saved.screenshot)
-    markMode = true
-    updateCommandBar()
-    rebuildMarks()
-    if (typeof focusNote === 'number' && marks.some((mark) => mark.label === focusNote)) {
-      openNoteEditor(focusNote)
-    }
-  }
-
-  if (resume && resumedBatch) restoreSavedMarks(resumedBatch)
-
   function cleanup() {
     document.removeEventListener('mousemove', onMove, true)
     window.removeEventListener('pointerdown', onPointerDown, true)
     window.removeEventListener('mousedown', onMouseDown, true)
-    window.removeEventListener('mousemove', onDragMove, true)
-    window.removeEventListener('mouseup', onDragEnd, true)
-    window.removeEventListener('pointermove', onDragMove, true)
-    window.removeEventListener('pointerup', onDragEnd, true)
-    window.removeEventListener('pointercancel', onWindowBlur, true)
-    window.removeEventListener('blur', onWindowBlur)
     window.removeEventListener('click', onClick, true)
     window.removeEventListener('contextmenu', onContextMenu, true)
     window.removeEventListener('keydown', onKey, true)
-    window.removeEventListener('scroll', onViewportChange, true)
-    window.removeEventListener('resize', onViewportChange)
     host.remove()
     if (launcherHost instanceof HTMLElement && launcherHost.isConnected) {
       launcherHost.style.visibility = ''
     }
-  }
-  const onViewportChange = (): void => {
-    if (mode === 'copy') layoutMarks()
   }
   // Hover stays on document (mousemove must reach the page to highlight, and a
   // hover cannot close a click-outside popover); only the press is intercepted,
@@ -2185,19 +1245,7 @@ export const startPicker: PickerStart = async (args) => {
   document.addEventListener('mousemove', onMove, true)
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('mousedown', onMouseDown, true)
-  // A canceled pointerdown suppresses compatibility mouse events, so the drag
-  // itself must follow pointer events; mouse listeners keep synthetic tests and
-  // older engines working (each handler is idempotent).
-  window.addEventListener('pointermove', onDragMove, true)
-  window.addEventListener('pointerup', onDragEnd, true)
-  window.addEventListener('pointercancel', onWindowBlur, true)
-  window.addEventListener('mousemove', onDragMove, true)
-  window.addEventListener('mouseup', onDragEnd, true)
-  window.addEventListener('blur', onWindowBlur)
   window.addEventListener('click', onClick, true)
   window.addEventListener('contextmenu', onContextMenu, true)
   window.addEventListener('keydown', onKey, true)
-  window.addEventListener('scroll', onViewportChange, true)
-  window.addEventListener('resize', onViewportChange)
-  updateCommandBar()
 }

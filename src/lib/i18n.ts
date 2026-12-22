@@ -1390,6 +1390,7 @@ export interface Messages {
   settingsElementPicker: string
   settingsElementPickerIntro: string
   settingsElementPickerEnable: string
+  settingsElementPickerSelectOnly: string
   settingsElementPickerFormat: string
   settingsElementPickerFormatSelector: string
   settingsElementPickerFormatText: string
@@ -1433,11 +1434,7 @@ export interface Messages {
   annotatorColorBlue: string
   annotatorColorBlack: string
   annotatorColorWhite: string
-  elementPickerMarksAddNote: string
-  elementPickerMarksEditNote: string
-  elementPickerHoverMark: string
   elementPickerHoverScreenshot: string
-  elementPickerHoverGroup: string
   elementPickerCaptureFailed: string
   elementPickerPinnedLabel: string
   elementPickerPinnedClose: string
@@ -3213,8 +3210,10 @@ const en: Messages = {
   settingsPageBlocked: ({ reason }) => `The active tab cannot be read. ${reason}`,
   settingsElementPicker: 'Element picker',
   settingsElementPickerIntro:
-    'Show a crosshair button on web pages. Click it to copy an element; hover it and choose Mark to select multiple elements and add notes (MCP can read them live), or choose Screenshot to capture the page for a connected MCP assistant.',
+    'Show a crosshair button on web pages. Click an element to copy and record it for the local agent, or Ctrl/Cmd+click to select multiple elements without copying. Hover the crosshair to capture a screenshot for a connected MCP assistant.',
   settingsElementPickerEnable: 'Show the picker button on pages',
+  settingsElementPickerSelectOnly:
+    'Select without copying — Ctrl/Cmd+click adds or removes elements; an ordinary click closes',
   settingsElementPickerFormat: 'Copy on click',
   settingsElementPickerFormatSelector: 'CSS selector only',
   settingsElementPickerFormatText: 'Visible text only',
@@ -3259,11 +3258,7 @@ const en: Messages = {
   annotatorColorBlue: 'Blue',
   annotatorColorBlack: 'Black',
   annotatorColorWhite: 'White',
-  elementPickerMarksAddNote: 'Add note',
-  elementPickerMarksEditNote: 'Edit note',
-  elementPickerHoverMark: 'Mark',
   elementPickerHoverScreenshot: 'Screenshot',
-  elementPickerHoverGroup: 'Mark or screenshot',
   elementPickerCaptureFailed: 'Could not capture the page. Reload this page and try again.',
   elementPickerPinnedLabel: 'Pinned screenshot',
   elementPickerPinnedClose: 'Close pinned screenshot',
@@ -4983,8 +4978,9 @@ const zhCN: Messages = {
   settingsPageBlocked: ({ reason }) => `当前标签页无法读取。${reason}`,
   settingsElementPicker: '元素选择器',
   settingsElementPickerIntro:
-    '在网页上显示一个十字准星按钮。普通点击会复制元素；悬停准星点“标记”可多选元素并写批注（MCP 可实时读取），点“截图”可截取页面，供连接的外部 MCP 助手读取。',
+    '在网页上显示一个十字准星按钮。普通点击会复制元素并记录给本地 Agent；Ctrl/Cmd+点击可选择多个元素（不复制）。悬停准星可截图，供连接的外部 MCP 助手读取。',
   settingsElementPickerEnable: '在网页上显示元素选择按钮',
+  settingsElementPickerSelectOnly: '选中但不复制（Ctrl/Cmd+点击添加或移除元素，普通点击关闭）',
   settingsElementPickerFormat: '点击后复制的内容',
   settingsElementPickerFormatSelector: '仅 CSS 选择器',
   settingsElementPickerFormatText: '仅文本',
@@ -5027,11 +5023,7 @@ const zhCN: Messages = {
   annotatorColorBlue: '蓝色',
   annotatorColorBlack: '黑色',
   annotatorColorWhite: '白色',
-  elementPickerMarksAddNote: '加批注',
-  elementPickerMarksEditNote: '编辑批注',
-  elementPickerHoverMark: '标记',
   elementPickerHoverScreenshot: '截图',
-  elementPickerHoverGroup: '标记或截图',
   elementPickerCaptureFailed: '截图失败，请刷新当前页面后重试。',
   elementPickerPinnedLabel: '已固定的截图',
   elementPickerPinnedClose: '关闭固定截图',

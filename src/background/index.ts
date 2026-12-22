@@ -95,11 +95,7 @@ import {
 import { releaseWindowAutomationState, warmupOcr } from './driver'
 import { deliverToContentScript } from './content-script-delivery'
 import { handlePickerMessage } from './picker-bridge'
-import {
-  clearPickedForTab,
-  clearScreenshotDraftsForSourceTab,
-  getPickedBatch,
-} from './element-selection-store'
+import { clearPickedForTab, clearScreenshotDraftsForSourceTab } from './element-selection-store'
 import {
   startRecording,
   stopRecording,
@@ -1241,23 +1237,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // folder, so the worker answers the toggle state (the floating.status
     // contract). No click gesture depends on this reply.
     const windowId = sender?.tab?.windowId
-    const tabId = sender?.tab?.id
-    const tabUrl = sender?.tab?.url
     void Promise.all([
       getSettings(),
       typeof windowId === 'number' ? getPickerButtonPos(windowId) : Promise.resolve(undefined),
-      typeof tabId === 'number' ? getPickedBatch(tabId) : Promise.resolve(undefined),
     ])
-      .then(([settings, position, batch]) => {
-        const marks =
-          batch && (tabUrl === undefined || batch.url === tabUrl) ? batch.elements : undefined
+      .then(([settings, position]) => {
         sendResponse({
           enabled: settings.elementPickerEnabled,
           locale: pickerLocale(settings.locale),
           format: settings.elementPickerFormat,
           selectOnly: settings.elementPickerSelectOnly,
           ...(position ? { position } : {}),
-          ...(marks && marks.length > 0 ? { marks } : {}),
         })
       })
       .catch(() =>

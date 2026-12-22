@@ -98,6 +98,24 @@ describe('picker pinned layer', () => {
     expect(viewer().style.display).toBe('none')
   })
 
+  it('shows the pinned image at its natural aspect ratio without a fixed thumbnail cap', () => {
+    create()
+    layer!.pin(PNG)
+    layer!.show()
+
+    const image = card().querySelector('img')
+    expect(image).not.toBeNull()
+    const className = image!.className
+    // No 280x220 shrink box; intrinsic size + aspect ratio with viewport bounds only.
+    expect(className).not.toContain('max-h-[220px]')
+    expect(className).not.toContain('max-w-[280px]')
+    expect(className).toContain('h-auto')
+    expect(className).toContain('w-auto')
+    expect(className).toContain('object-contain')
+    expect(className).toContain('max-h-[100vh]')
+    expect(className).toContain('max-w-[100vw]')
+  })
+
   it('replaces the image on a new pin and keeps a single card', () => {
     create()
     layer!.pin(PNG)
@@ -138,6 +156,10 @@ describe('picker pinned layer', () => {
     expect(viewer().getAttribute('role')).toBe('dialog')
     expect(viewer().getAttribute('aria-modal')).toBe('true')
     expect(viewer().querySelector('img')?.getAttribute('src')).toBe(PNG)
+    const viewerClass = viewer().querySelector('img')?.className ?? ''
+    expect(viewerClass).toContain('h-auto')
+    expect(viewerClass).toContain('w-auto')
+    expect(viewerClass).toContain('object-contain')
     expect(viewerClose().getAttribute('aria-label')).toBe('Close screenshot preview')
 
     // Clicking the image itself is not a backdrop click.

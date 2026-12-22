@@ -1,8 +1,8 @@
 /**
  * The element-picker crosshair as an independent floating control, plus the
- * page-level chrome it now drives: hover Mark/Screenshot actions, direct
- * capture hiding/restoring the page UI, and the Pin preview handed over by the
- * screenshot overlay.
+ * page-level chrome it drives: the hover Screenshot shortcut, direct capture
+ * hiding/restoring the page UI, and the Pin preview handed over by the
+ * screenshot overlay. Direct clicks follow the `selectOnly` setting again.
  *
  * Three behaviours are load-bearing here and none of them was true before:
  * a press never moves the page's focus (blur-closed dropdowns must survive),
@@ -66,6 +66,7 @@ let sendMessage: ReturnType<typeof vi.fn>
 let messageListener:
   | ((message: unknown, sender: unknown, sendResponse: (response?: unknown) => void) => void)
   | undefined
+let statusSelectOnly = false
 
 function bootDom(): void {
   dom = new JSDOM('<!doctype html><html><body><input id="q" /></body></html>', {
@@ -131,7 +132,7 @@ function hoverMenu(): HTMLElement | null {
   return hoverHost()?.shadowRoot?.querySelector<HTMLElement>('[data-role="hover-menu"]') ?? null
 }
 
-function hoverButton(act: 'mark' | 'screenshot'): HTMLButtonElement {
+function hoverButton(act: 'screenshot'): HTMLButtonElement {
   const button = hoverHost()?.shadowRoot?.querySelector<HTMLButtonElement>(
     `[data-hover-act="${act}"]`,
   )
@@ -141,25 +142,6 @@ function hoverButton(act: 'mark' | 'screenshot'): HTMLButtonElement {
 
 function pinnedHost(): HTMLElement | null {
   return document.getElementById(PINNED_HOST_ID)
-}
-
-function markElement(selector: string, label: number, annotation: string) {
-  return {
-    selector,
-    tag: 'input',
-    text: 'q',
-    html: '<input id="q" />',
-    url: 'https://example.test/',
-    title: 'Example',
-    pickedAt: 1_700_000_000_000,
-    markId: `mark-${label}`,
-    label,
-    ...(annotation ? { annotation } : {}),
-  }
-}
-
-function pushMarks(marks: unknown[]): void {
-  messageListener?.({ type: 'elementPicker.marks', marks }, {}, () => {})
 }
 
 function openOverlayMessage(): void {
@@ -178,15 +160,14 @@ beforeEach(async () => {
   overlayMock.close.mockClear()
   startPickerMock.mockClear()
   messageListener = undefined
+  statusSelectOnly = false
   sendMessage = vi.fn(async (message: { type: string }) => {
     if (message.type === 'elementPicker.status') {
       return {
         enabled: true,
         locale: 'en',
         format: 'html',
-        // Kept for protocol compatibility; a direct crosshair click must still
-        // open the copy picker.
-        selectOnly: true,
+        selectOnly: statusSelectOnly,
         position: { x: 92, y: 88 },
       }
     }
@@ -271,7 +252,7 @@ describe('element-picker launcher', () => {
     expect(host.style.position).toBe('fixed')
   })
 
-  it('retires stale picker, marks layer and overlay hosts when a fresh instance takes over', async () => {
+  it('retires stale picker, pinned layer, hover menu and overlay hosts when a fresh instance takes over', async () => {
     const stalePicker = document.createElement('div')
     stalePicker.id = 'bc-element-picker'
     const pickerShadow = stalePicker.attachShadow({ mode: 'open' })
@@ -282,9 +263,15 @@ describe('element-picker launcher', () => {
       stalePicker.remove()
     })
     document.documentElement.appendChild(stalePicker)
-    const staleLayer = document.createElement('div')
-    staleLayer.id = 'bc-picker-marks-layer'
-    document.documentElement.appendChild(staleLayer)
+    for (const id of [
+      'bc-picker-pinned-layer',
+      'bc-picker-hover-actions',
+      'bc-picker-capture-toast',
+    ]) {
+      const stale = document.createElement('div')
+      stale.id = id
+      document.documentElement.appendChild(stale)
+    }
     const staleOverlay = document.createElement('div')
     staleOverlay.id = 'bc-annotator-overlay'
     staleOverlay.dataset.previousHtmlOverflow = ''
@@ -297,13 +284,19 @@ describe('element-picker launcher', () => {
     await import('../src/inpage/element-picker-launcher')
     await vi.waitFor(() => expect(closed).toBe(1))
     await vi.waitFor(() => expect(document.getElementById('bc-element-picker')).toBeNull())
-    expect(document.getElementById('bc-picker-marks-layer')).toBeNull()
+    expect(document.getElementById('bc-picker-pinned-layer')).toBeNull()
+    expect(document.getElementById('bc-picker-hover-actions')).toBeNull()
+    expect(document.getElementById('bc-picker-capture-toast')).toBeNull()
     expect(document.getElementById('bc-annotator-overlay')).toBeNull()
     expect(document.documentElement.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('')
   })
 
-  it('opens the copy picker on a direct crosshair click even when the legacy mark-mode status is true', async () => {
+  it('opens the copy picker with the selectOnly setting from the worker status', async () => {
+    statusSelectOnly = true
+    vi.resetModules()
+    await import('../src/inpage/element-picker-launcher')
+    await vi.waitFor(() => expect(document.getElementById(HOST_ID)).toBeTruthy())
     const input = document.getElementById('q') as HTMLInputElement
     input.focus()
     const button = crosshairButton()
@@ -314,20 +307,37 @@ describe('element-picker launcher', () => {
     expect(startPickerMock.mock.calls[0]?.[0]).toMatchObject({
       pickerId: 'element-picker',
       mode: 'copy',
-      selectOnly: false,
+      selectOnly: true,
     })
   })
 
-  it('reveals the hover menu on crosshair hover and keeps it open while moving into it', async () => {
+  it('updates selectOnly and the crosshair label from elementPicker.set', async () => {
+    expect(crosshairButton().title).toBe('Pick a page element and copy it')
+    messageListener?.(
+      { type: 'elementPicker.set', enabled: true, locale: 'en', format: 'html', selectOnly: true },
+      {},
+      () => {},
+    )
+    await vi.waitFor(() => expect(crosshairButton().title).toBe('Select a page element'))
+    const input = document.getElementById('q') as HTMLInputElement
+    input.focus()
+    const button = crosshairButton()
+    button.dispatchEvent(pointer('pointerdown', { clientX: 100, clientY: 100 }))
+    button.dispatchEvent(pointer('pointerup', { clientX: 100, clientY: 100 }))
+    await vi.waitFor(() => expect(startPickerMock).toHaveBeenCalledTimes(1))
+    expect(startPickerMock.mock.calls[0]?.[0]).toMatchObject({ selectOnly: true })
+  })
+
+  it('reveals a hover menu with only the Screenshot button and keeps it open while moving into it', async () => {
     hoverCrosshair()
     expect(hoverHost()?.style.display).toBe('block')
     const menu = hoverMenu()
     expect(menu).not.toBeNull()
     expect(menu?.getAttribute('role')).toBe('group')
-    expect(menu?.getAttribute('aria-label')).toBe('Mark or screenshot')
-    expect(hoverButton('mark').textContent).toContain('Mark')
+    expect(menu?.getAttribute('aria-label')).toBe('Screenshot')
+    expect(menu?.querySelectorAll('button')).toHaveLength(1)
+    expect(menu?.querySelector('[data-hover-act="mark"]')).toBeNull()
     expect(hoverButton('screenshot').textContent).toContain('Screenshot')
-    expect(hoverButton('mark').getAttribute('aria-label')).toBe('Mark')
     expect(hoverButton('screenshot').getAttribute('aria-label')).toBe('Screenshot')
 
     // Leaving the crosshair starts the grace timer; entering the menu cancels it.
@@ -358,25 +368,7 @@ describe('element-picker launcher', () => {
     expect(startPickerMock).not.toHaveBeenCalled()
   })
 
-  it('opens the picker in resume mark mode from the hover Mark action and hides the menu', async () => {
-    hoverCrosshair()
-    hoverButton('mark').click()
-
-    expect(startPickerMock).toHaveBeenCalledTimes(1)
-    expect(startPickerMock.mock.calls[0]?.[0]).toMatchObject({
-      pickerId: 'element-picker',
-      mode: 'copy',
-      selectOnly: true,
-      resume: true,
-    })
-    expect(hoverHost()?.style.display).toBe('none')
-  })
-
-  it('hides page chrome for a direct Screenshot, reuses the batch, and restores after Pin/close', async () => {
-    pushMarks([markElement('#q', 1, 'keep this note')])
-    const marksHost = document.getElementById('bc-picker-marks-layer')
-    expect(marksHost?.style.display).toBe('block')
-
+  it('hides page chrome for a direct Screenshot, sends no mark context, and restores after Pin/close', async () => {
     let resolveCapture: ((response: { ok: boolean }) => void) | undefined
     sendMessage.mockImplementation((message: { type: string }) => {
       if (message.type === 'picker:capture') {
@@ -395,11 +387,9 @@ describe('element-picker launcher', () => {
     expect(sendMessage).toHaveBeenCalledWith({
       type: 'picker:capture',
       viewport: { width: window.innerWidth, height: window.innerHeight },
-      useExistingBatch: true,
     })
     expect(crosshairHost()?.style.display).toBe('none')
     expect(hoverHost()?.style.display).toBe('none')
-    expect(document.getElementById('bc-picker-marks-layer')?.style.display).toBe('none')
     expect(document.getElementById(OVERLAY_HOST_ID)).toBeNull()
 
     // The worker opens the overlay through `annotator.open` before replying.
@@ -407,7 +397,6 @@ describe('element-picker launcher', () => {
     resolveCapture?.({ ok: true })
     await vi.waitFor(() => expect(document.getElementById(OVERLAY_HOST_ID)).toBeTruthy())
     expect(crosshairHost()?.style.display).toBe('none')
-    expect(document.getElementById('bc-picker-marks-layer')?.style.display).toBe('none')
 
     const options = overlayMock.options()
     expect(options).not.toBeNull()
@@ -419,7 +408,6 @@ describe('element-picker launcher', () => {
     options?.onClose?.()
 
     expect(crosshairHost()?.style.display).toBe('block')
-    expect(document.getElementById('bc-picker-marks-layer')?.style.display).toBe('block')
     expect(pinnedHost()?.style.display).toBe('block')
     const card = pinnedHost()?.shadowRoot?.querySelector<HTMLElement>('[data-role="pinned-card"]')
     expect(card?.getAttribute('aria-label')).toBe('Pinned screenshot')
@@ -461,7 +449,6 @@ describe('element-picker launcher', () => {
   })
 
   it('restores controls and shows the localized error toast when direct capture fails', async () => {
-    pushMarks([markElement('#q', 1, 'keep this note')])
     // Establish a pinned card first so the failure path must restore it too.
     openOverlayMessage()
     const firstOptions = overlayMock.options()
@@ -481,15 +468,12 @@ describe('element-picker launcher', () => {
     hoverButton('screenshot').click()
 
     await vi.waitFor(() => expect(document.getElementById(TOAST_HOST_ID)).toBeTruthy())
-    expect(sendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'picker:capture', useExistingBatch: true }),
-    )
+    expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'picker:capture' }))
     const toast = document.getElementById(TOAST_HOST_ID)
     const alert = toast?.shadowRoot?.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain('Could not capture the page')
     expect(alert?.textContent).toContain('The tab is no longer active.')
     expect(crosshairHost()?.style.display).toBe('block')
-    expect(document.getElementById('bc-picker-marks-layer')?.style.display).toBe('block')
     expect(pinnedHost()?.style.display).toBe('block')
   })
 

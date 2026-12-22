@@ -4,7 +4,10 @@
  * A static content script parked on every http(s) page. It stays inert until
  * the `elementPickerEnabled` setting is on — the worker's boot reply
  * (`elementPicker.status`) and its `elementPicker.set` broadcasts decide.
- * Clicking the crosshair button starts the shared picker in `copy` mode.
+ * Clicking the crosshair button starts the shared picker in `copy` mode,
+ * following the `elementPickerSelectOnly` ("select without copying") setting.
+ * Hovering the crosshair reveals a Screenshot shortcut that captures the page
+ * and opens the in-page editor overlay.
  *
  * The button is an INDEPENDENT floating control (spec 2026-11-21): it keeps
  * its own saved position, is draggable with or without the minimized plugin
@@ -28,7 +31,6 @@ import type {
   ElementPickerLauncherMessage,
   ElementPickerStatusResponse,
   ElementPickerTabControl,
-  PickedElement,
 } from '../lib/messages'
 import { avoidOverlap, clampBox, type Box } from '../lib/floating-layout'
 import { closeAnnotatorOverlay, openAnnotatorOverlay } from '../annotator/overlay'
@@ -38,7 +40,6 @@ import {
   PICKER_CAPTURE_TOAST_HOST_ID,
   PICKER_HOVER_ACTIONS_HOST_ID,
 } from './picker-hover-actions'
-import { createPickerMarksLayer, PICKER_MARKS_LAYER_HOST_ID } from './picker-marks-layer'
 import { createPickerPinnedLayer, PICKER_PINNED_LAYER_HOST_ID } from './picker-pinned-layer'
 import rawPickerUiCss from '../ui/design-system.css?inline'
 
@@ -59,14 +60,14 @@ type CopyFormat = ElementPickerControl['format']
 
 let locale: PickerLocale = 'en'
 let copyFormat: CopyFormat = 'html'
+let selectOnly = false
 let enabled = false
-/** Tailwind CSS scoped for a shadow root; the picker/overlay/layer share it. */
+/** Tailwind CSS scoped for a shadow root; the hover menu, overlay and layer share it. */
 const pickerUiCss = rawPickerUiCss.replace(/:root\b/g, ':host')
 
-let marks: PickedElement[] = []
-/** The picker host controls whether the persistent annotations layer shows. */
+/** The picker host controls whether page-level controls show. */
 let pickerOpen = false
-/** The screenshot overlay covers the page; hide persistent marks while it is open. */
+/** The screenshot overlay covers the page; hide page-level controls while it is open. */
 let overlayOpen = false
 /** A direct crosshair capture is running: every page-level control is hidden. */
 let captureBusy = false
@@ -94,11 +95,11 @@ let dragged = false
 let currentPos: { x: number; y: number } | null = null
 
 // A content-script injection after an extension update takes over a tab whose
-// old instance may still show the picker, marks layer and overlay. Clicking
-// the old picker's Close lets it remove its own window listeners; removing
-// only the host leaves those listeners behind and they can swallow the fresh
-// crosshair's press. The remaining hosts are orphaned, so drop them; `mount()`
-// below replaces the crosshair once the fresh status arrives.
+// old instance may still show the picker, hover menu, pinned card and overlay.
+// Clicking the old picker's Close lets it remove its own window listeners;
+// removing only the host leaves those listeners behind and they can swallow
+// the fresh crosshair's press. The remaining hosts are orphaned, so drop them;
+// `mount()` below replaces the crosshair once the fresh status arrives.
 for (const stale of document.querySelectorAll<HTMLElement>(`#${PICKER_HOST_ID}`)) {
   const closeButton = stale.shadowRoot?.querySelector<HTMLElement>('[data-pick-act="close"]')
   if (closeButton) closeButton.click()
@@ -110,21 +111,15 @@ for (const stale of document.querySelectorAll<HTMLElement>(`#${PICKER_HOST_ID}`)
   stale.remove()
 }
 for (const stale of document.querySelectorAll(
-  `#${PICKER_MARKS_LAYER_HOST_ID}, #${PICKER_PINNED_LAYER_HOST_ID}, #${PICKER_HOVER_ACTIONS_HOST_ID}, #${PICKER_CAPTURE_TOAST_HOST_ID}`,
+  `#${PICKER_PINNED_LAYER_HOST_ID}, #${PICKER_HOVER_ACTIONS_HOST_ID}, #${PICKER_CAPTURE_TOAST_HOST_ID}`,
 )) {
   stale.remove()
 }
 closeAnnotatorOverlay()
 
-const marksLayer = createPickerMarksLayer({
-  uiCss: pickerUiCss,
-  getLocale: () => locale,
-  onEdit: (label) => openResumePicker(label),
-})
 const hoverActions = createPickerHoverActions({
   uiCss: pickerUiCss,
   getLocale: () => locale,
-  onMark: () => openResumePicker(),
   onScreenshot: () => {
     void captureScreenshotFromPage()
   },
@@ -147,39 +142,16 @@ function renderCrosshair(): void {
 }
 
 /**
- * Keep every page-level control consistent with one state: persistent marks and
- * the pinned card show only on an idle page; the hover menu hides as soon as
- * the picker, overlay or a capture takes over.
+ * Keep every page-level control consistent with one state: the pinned card
+ * shows only on an idle page; the hover menu hides as soon as the picker,
+ * overlay or a capture takes over.
  */
 function renderPageControls(): void {
   const pageBusy = !enabled || pickerOpen || overlayOpen || captureBusy
-  if (!pageBusy && marks.length > 0) marksLayer.show()
-  else marksLayer.hide()
   if (!pageBusy) pinnedLayer.show()
   else pinnedLayer.hide()
   if (pageBusy) hoverActions.hide()
   renderCrosshair()
-}
-
-/** Reopen the picker on the tab's saved marks, optionally focusing one note. */
-function openResumePicker(focusNote?: number): void {
-  if (!enabled || document.getElementById(PICKER_HOST_ID)) return
-  hoverActions.hide()
-  pickerOpen = true
-  renderPageControls()
-  void startPicker({
-    pickerId: PICKER_ID,
-    mode: 'copy',
-    copyFormat,
-    locale,
-    selectOnly: true,
-    uiCss: pickerUiCss,
-    resume: true,
-    ...(typeof focusNote === 'number' ? { focusNote } : {}),
-  }).catch(() => {
-    pickerOpen = false
-    renderPageControls()
-  })
 }
 
 /** Mount the screenshot editor over this tab, from a draft the worker owns. */
@@ -220,9 +192,9 @@ function waitForPaint(): Promise<void> {
 
 /**
  * The crosshair's Screenshot action: hide every page-level control, let the
- * worker capture the visible tab (carrying the tab's current marks), and open
- * the editor. The overlay's own open/close drives the hidden state via
- * `overlayOpen`; a failure restores the page and reports the worker error.
+ * worker capture the visible tab, and open the editor. The overlay's own
+ * open/close drives the hidden state via `overlayOpen`; a failure restores
+ * the page and reports the worker error.
  */
 async function captureScreenshotFromPage(): Promise<void> {
   if (!enabled || captureBusy || pickerOpen || overlayOpen) return
@@ -236,7 +208,6 @@ async function captureScreenshotFromPage(): Promise<void> {
     response = (await chrome.runtime.sendMessage({
       type: 'picker:capture',
       viewport: { width: window.innerWidth, height: window.innerHeight },
-      useExistingBatch: true,
     })) as { ok?: boolean; error?: string } | undefined
   } catch {
     response = undefined
@@ -253,8 +224,8 @@ async function captureScreenshotFromPage(): Promise<void> {
 }
 
 // The picker host is added/removed directly under <html>. Watching that one
-// boundary keeps the persistent layer hidden while any picker session is open,
-// including pickers started by the workflow editor rather than this launcher.
+// boundary keeps the page-level controls hidden while any picker session is
+// open, including pickers started by the workflow editor rather than this launcher.
 new MutationObserver(() => {
   const open = document.getElementById(PICKER_HOST_ID) !== null
   if (open !== pickerOpen) {
@@ -268,6 +239,7 @@ function copyFormatOf(value: unknown): CopyFormat {
 }
 
 function label(): string {
+  if (selectOnly) return locale === 'zh' ? '选中页面元素（不复制）' : 'Select a page element'
   return locale === 'zh' ? '选择页面元素并复制' : 'Pick a page element and copy it'
 }
 
@@ -386,9 +358,9 @@ function createHost(): HTMLElement {
   // dropdowns). `preventDefault` keeps the click, it only suppresses the focus.
   button.tabIndex = -1
 
-  // Hovering the crosshair reveals Mark / Screenshot without changing the
-  // click behaviour. The hover menu cancels its own hide timer when the
-  // pointer moves into it, so travelling from the crosshair to a button works.
+  // Hovering the crosshair reveals the Screenshot shortcut without changing the
+  // click behaviour. The hover menu cancels its own hide timer when the pointer
+  // moves into it, so travelling from the crosshair to the button works.
   button.addEventListener('pointerenter', () => {
     if (!enabled || pickerOpen || overlayOpen || captureBusy || pinnedViewerOpen) return
     if (dragPointerId !== null) return
@@ -436,10 +408,7 @@ function createHost(): HTMLElement {
           mode: 'copy',
           copyFormat,
           locale,
-          // Direct crosshair clicks always use the original copy picker; the
-          // hover Mark shortcut is the toolbar-free mark mode.
-          selectOnly: false,
-          uiCss: pickerUiCss,
+          selectOnly,
         }).catch(() => {
           pickerOpen = false
           renderPageControls()
@@ -584,8 +553,7 @@ void chrome.runtime
     const status = response as ElementPickerStatusResponse | undefined
     locale = status?.locale === 'zh' ? 'zh' : 'en'
     copyFormat = copyFormatOf(status?.format)
-    marks = Array.isArray(status?.marks) ? status.marks : []
-    marksLayer.setMarks(marks)
+    selectOnly = status?.selectOnly === true
     const position = status?.position
     if (position && typeof position.x === 'number' && typeof position.y === 'number') {
       currentPos = position
@@ -605,16 +573,10 @@ chrome.runtime.onMessage.addListener(
       const control = msg as ElementPickerControl
       locale = control.locale === 'zh' ? 'zh' : 'en'
       copyFormat = copyFormatOf(control.format)
+      selectOnly = control.selectOnly === true
       enabled = control.enabled === true
       if (enabled) mount()
       else unmount()
-      renderPageControls()
-      sendResponse({ ok: true })
-      return
-    }
-    if (msg.type === 'elementPicker.marks') {
-      marks = Array.isArray(msg.marks) ? msg.marks : []
-      marksLayer.setMarks(marks)
       renderPageControls()
       sendResponse({ ok: true })
       return
