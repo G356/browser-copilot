@@ -383,7 +383,10 @@ export class FsDirectory {
  * more durable layer does not know (a tombstone never falls through), so a
  * read-modify-write always starts from the full latest state.
  */
-export function createFileArea(handle: FileSystemDirectoryHandle): StorageArea {
+export function createFileArea(
+  handle: FileSystemDirectoryHandle,
+  options: { preserveOutboxOnWrite?: boolean } = {},
+): StorageArea {
   const fs = new FsDirectory(handle)
   return {
     async get(keys) {
@@ -462,7 +465,7 @@ export function createFileArea(handle: FileSystemDirectoryHandle): StorageArea {
         // Drop any legacy staged copy of a key that just landed on disk, and
         // refresh the read cache (also the replay's version stamp).
         await chromeLocalArea.remove(key).catch(() => undefined)
-        await dropOutboxEntry(key).catch(() => undefined)
+        if (!options.preserveOutboxOnWrite) await dropOutboxEntry(key).catch(() => undefined)
         await writeCache(key, value)
         notifyStoreChanged(key)
       }
@@ -473,7 +476,7 @@ export function createFileArea(handle: FileSystemDirectoryHandle): StorageArea {
       // Clear the fallback layers BEFORE notifying: a listener that re-reads
       // must not find the deleted value still sitting in a fallback.
       for (const key of wanted) {
-        await dropOutboxEntry(key).catch(() => undefined)
+        if (!options.preserveOutboxOnWrite) await dropOutboxEntry(key).catch(() => undefined)
         await removeCache(key).catch(() => undefined)
         await chromeLocalArea.remove(key).catch(() => undefined)
       }
@@ -751,11 +754,12 @@ async function replayOutboxFor(handle: FileSystemDirectoryHandle): Promise<void>
         notifyStoreChanged(key)
         return
       }
+      const replayArea = createFileArea(handle, { preserveOutboxOnWrite: true })
       if (value === null) {
-        await createFileArea(handle).remove(key)
+        await replayArea.remove(key)
         return
       }
-      await createFileArea(handle).set({ [key]: value })
+      await replayArea.set({ [key]: value })
     },
   })
 }

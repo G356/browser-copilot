@@ -310,43 +310,46 @@ export interface OutboxHandlers {
  * key is left parked and the rest still drain — a single bad key must not
  * strand every other pending write.
  *
- * Locking is per entry, never around the whole drain: the file-area writes
- * below drop the outbox entry they just landed (see `createFileArea`), which
- * takes the outbox queue itself — holding that queue across the drain would
- * deadlock against it.
+ * The drain holds the outbox lock so a local enqueue cannot replace an entry
+ * between its snapshot read and removal. File writes do not remove their own
+ * outbox entries during replay, which would re-enter that lock; this loop
+ * removes all landed entries in one final map write. The file freshness index
+ * is still re-read per key because a direct write may land outside this lock.
  */
 export async function replayOutbox(handlers: OutboxHandlers): Promise<void> {
-  const keys = Object.keys(await readOutboxMap())
-  // Oldest first so a key written repeatedly during an outage replays in order.
-  const atByKey = await readOutboxMap()
-  keys.sort((a, b) => (atByKey[a]?.at ?? 0) - (atByKey[b]?.at ?? 0))
-  for (const key of keys) {
-    let entryAt: number
-    let value: unknown
-    try {
-      // Re-read per key: a concurrent replay or a newer enqueue may have
-      // changed or removed it since the snapshot above.
-      const current = (await readOutboxMap())[key]
-      if (!current) continue
-      entryAt = current.at
-      value = current.value
-      if (!(await fileIsNewerThan(key, entryAt))) {
-        await withKeyLock(key, () => handlers.writeEntry(key, value))
+  await withKeyLock(OUTBOX_KEY, async () => {
+    const snapshot = await readOutboxMap()
+    // Oldest first so a key written repeatedly during an outage replays in order.
+    const entries = Object.entries(snapshot).sort(
+      ([, left], [, right]) => (left?.at ?? 0) - (right?.at ?? 0),
+    )
+    const landed: { key: string; at: number }[] = []
+    for (const [key, entry] of entries) {
+      if (!entry) continue
+      const entryAt = entry.at
+      try {
+        const cacheIndex = await readCacheIndex()
+        if (!fileIsNewerThan(cacheIndex, key, entryAt)) {
+          await withKeyLock(key, () => handlers.writeEntry(key, entry.value))
+        }
+        landed.push({ key, at: entryAt })
+      } catch {
+        // Leave the entry parked for the next replay; keep draining the rest.
       }
-    } catch {
-      // Leave the entry parked for the next replay; keep draining the rest.
-      continue
     }
-    // Delete exactly this entry: a newer enqueue that landed while the write
-    // was in flight has a different `at` and must survive for the next replay.
-    await withKeyLock(OUTBOX_KEY, async () => {
-      const all = await readOutboxMap()
+    if (landed.length === 0) return
+    const all = await readOutboxMap()
+    let changed = false
+    for (const { key, at } of landed) {
       const current = all[key]
-      if (!current || current.at !== entryAt) return
+      // Another extension context may have replaced the entry while the file
+      // write was in flight. Only the exact value that landed is removed.
+      if (!current || current.at !== at) continue
       delete all[key]
-      await chromeLocalArea.set({ [OUTBOX_KEY]: all })
-    })
-  }
+      changed = true
+    }
+    if (changed) await chromeLocalArea.set({ [OUTBOX_KEY]: all })
+  })
 }
 
 // --- Read cache ----------------------------------------------------------------
@@ -371,8 +374,7 @@ async function readCacheIndex(): Promise<CacheIndex> {
  * file's version time (the file system itself exposes no mtime through the
  * File System Access API).
  */
-async function fileIsNewerThan(key: string, at: number): Promise<boolean> {
-  const index = await readCacheIndex()
+function fileIsNewerThan(index: CacheIndex, key: string, at: number): boolean {
   return (index[key]?.at ?? 0) > at
 }
 

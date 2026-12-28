@@ -118,6 +118,52 @@ describe('fs-outbox size budget', () => {
     expect(await parkedKeys()).toEqual(['workflows'])
   })
 
+  it('reads and rewrites the whole map once per replay batch, not once per key', async () => {
+    for (let index = 0; index < 6; index += 1) {
+      await enqueueOutbox(`cp:run-${index}`, { step: index })
+    }
+    ops.length = 0
+    writes = 0
+
+    await replayOutbox({ writeEntry: async () => {} })
+
+    expect(ops.filter((operation) => operation === `get:${OUTBOX_KEY}`)).toHaveLength(2)
+    expect(ops.filter((operation) => operation === `set:${OUTBOX_KEY}`)).toHaveLength(1)
+    expect(await parkedKeys()).toEqual([])
+  })
+
+  it('keeps a newer value parked when another context replaces it during the write', async () => {
+    await enqueueOutbox('workflows', { revision: 1 })
+    const current = (store.get(OUTBOX_KEY) as Record<string, unknown>).workflows as {
+      at: number
+    }
+    const newer = { value: { revision: 2 }, at: current.at + 1 }
+
+    await replayOutbox({
+      writeEntry: async (key) => {
+        if (key !== 'workflows') return
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        const all = store.get(OUTBOX_KEY) as Record<string, unknown>
+        store.set(OUTBOX_KEY, { ...all, workflows: newer })
+      },
+    })
+
+    expect((await readOutboxMap()).workflows?.value).toEqual(newer.value)
+  })
+
+  it('keeps only failed entries parked while successful entries leave the map', async () => {
+    await enqueueOutbox('workflows', { revision: 1 })
+    await enqueueOutbox('scheduledTasks', { revision: 1 })
+
+    await replayOutbox({
+      writeEntry: async (key) => {
+        if (key === 'workflows') throw new Error('disk unavailable')
+      },
+    })
+
+    expect(await parkedKeys()).toEqual(['workflows'])
+  })
+
   it('replays what survived and drops what it landed', async () => {
     await enqueueOutbox('workflows', { list: ['a'] })
     await enqueueOutbox('cp:run-a', payload(FILLER))
