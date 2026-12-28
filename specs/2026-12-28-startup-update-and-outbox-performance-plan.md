@@ -35,3 +35,9 @@ This preserves deletion-after-success and stale-entry protection while removing 
 - Redirect parsing accepts both trusted owners and rejects lookalikes.
 - Replay writes each key once, preserves newer concurrent values, leaves failed entries parked, and does not regress newer files.
 - Full extension gates and `pnpm build` pass. Reload the isolated unpacked build, run a forced update check through the real panel/worker, and verify it clears the persisted error.
+
+## Follow-up: local Agent connection-refused errors
+
+The real settings enable `ws://127.0.0.1:8765`, but no adapter listens there. CDP network capture confirmed that both failed WebSocket and HTTP requests emit browser network errors; JavaScript handlers cannot suppress them. The old client retried forever and `sync()` on every worker wake reset neither timers nor backoff.
+
+Keep automatic reconnect for established connections and ordinary server disconnects. Count only transport errors before the first successful open; after three refused dials, pause automatic reconnects and persist that pause in `chrome.storage.session` so a cold worker does not immediately retry. An explicit enable/URL/token save or the new Settings action invokes `agent.reconnect`, clears the pause and dials immediately. Unrelated settings changes and worker wakes preserve it.

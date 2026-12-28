@@ -33,3 +33,7 @@ server/workflows.json
 # friends). Prettier rewrites those asterisks to underscores, which would
 # corrupt the frozen memory entry; leave it verbatim like 2026-12-14.
 memory/2026-12-21.md
+
+# The 2026-12-28 entry contains the same update-*.spec.ts glob; formatting it
+# would rewrite the immutable entry and make the named tests unsearchable.
+memory/2026-12-28.md

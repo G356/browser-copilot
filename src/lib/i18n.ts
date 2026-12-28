@@ -1523,6 +1523,8 @@ export interface Messages {
   settingsLocalAgentStatusConnected: string
   settingsLocalAgentStatusConnecting: string
   settingsLocalAgentStatusDisconnected: string
+  settingsLocalAgentStatusPaused: string
+  settingsLocalAgentReconnect: string
   settingsLocalAgentStatusError: (params: { error: string }) => string
   /** Shown instead of a raw `ERR_CONNECTION_REFUSED` when no adapter is listening. */
   settingsLocalAgentErrorRefused: string
@@ -3347,6 +3349,8 @@ const en: Messages = {
   settingsLocalAgentStatusConnected: 'Connected',
   settingsLocalAgentStatusConnecting: 'Connecting…',
   settingsLocalAgentStatusDisconnected: 'Not connected',
+  settingsLocalAgentStatusPaused: 'Reconnect paused after failed attempts',
+  settingsLocalAgentReconnect: 'Reconnect now',
   settingsLocalAgentStatusError: ({ error }) => `Error: ${error}`,
   settingsLocalAgentErrorRefused:
     'Adapter not running: the MCP adapter lives only while your coding-agent session runs. The plugin reconnects automatically (within ~30 s); run `node mcp-server.mjs --standalone` to keep it connected all the time.',
@@ -5109,6 +5113,8 @@ const zhCN: Messages = {
   settingsLocalAgentStatusConnected: '已连接',
   settingsLocalAgentStatusConnecting: '连接中',
   settingsLocalAgentStatusDisconnected: '未连接',
+  settingsLocalAgentStatusPaused: '连续连接失败，已暂停自动重连',
+  settingsLocalAgentReconnect: '立即重连',
   settingsLocalAgentStatusError: ({ error }) => `错误：${error}`,
   settingsLocalAgentErrorRefused:
     '本地适配器未运行：适配器只在编码 Agent 会话期间存活，会话结束即退出（插件因此显示“未连接”）。适配器启动后约 30 秒内会自动重连；想让插件保持常连，可单独运行 node mcp-server.mjs --standalone。',

@@ -603,6 +603,30 @@ describe('agentClient · outbound WebSocket', () => {
     }
   })
 
+  it('pauses after repeated refused dials and retries immediately on manual reconnect', async () => {
+    vi.useFakeTimers()
+    agentClient.start(settings())
+    latestSocket().fail()
+    vi.advanceTimersByTime(1_000)
+    latestSocket().fail()
+    vi.advanceTimersByTime(2_000)
+    latestSocket().fail()
+
+    expect(MockWebSocket.instances).toHaveLength(3)
+    expect(agentClient.getStatus()).toMatchObject({
+      state: 'disconnected',
+      reconnectPaused: true,
+    })
+    vi.advanceTimersByTime(60_000)
+    expect(MockWebSocket.instances).toHaveLength(3)
+    await agentClient.sync()
+    expect(MockWebSocket.instances).toHaveLength(3)
+
+    await agentClient.reconnect()
+    expect(MockWebSocket.instances).toHaveLength(4)
+    expect(agentClient.getStatus()).toMatchObject({ state: 'connecting', reconnectPaused: false })
+  })
+
   it('stops reconnecting once stop() is called', () => {
     vi.useFakeTimers()
     agentClient.start(settings())

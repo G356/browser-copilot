@@ -946,7 +946,9 @@ export default function SettingsTab({ onLocaleChange }: Props) {
                         ? t.settingsLocalAgentStatusConnected
                         : agentStatus.state === 'connecting'
                           ? t.settingsLocalAgentStatusConnecting
-                          : t.settingsLocalAgentStatusDisconnected}
+                          : agentStatus.reconnectPaused
+                            ? t.settingsLocalAgentStatusPaused
+                            : t.settingsLocalAgentStatusDisconnected}
                     </span>
                     {agentStatus.error && (
                       <span
@@ -998,6 +1000,20 @@ export default function SettingsTab({ onLocaleChange }: Props) {
                 card stays a status surface: enable switch, live state, and —
                 for a multi-agent setup — per-window connection assignment. */}
                 <div className="actions">
+                  {agentStatus?.state !== 'connected' && (
+                    <button
+                      onClick={() => {
+                        void sendCommand({ type: 'agent.reconnect' })
+                          .then((result) => {
+                            if (result.type === 'agent.status') setAgentStatus(result.status)
+                          })
+                          .catch(() => {})
+                      }}
+                      type="button"
+                    >
+                      {t.settingsLocalAgentReconnect}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setAgentNotice(null)

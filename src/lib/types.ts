@@ -374,6 +374,8 @@ export interface AgentStatus {
   /** 当前连接目标地址；未启用时为默认地址。 */
   url: string
   state: AgentConnectionState
+  /** Automatic reconnects are paused after repeated connection failures. */
+  reconnectPaused?: boolean
   /** 最近一次失败/断开的原因（无错误时省略）。 */
   error?: string
   /** 最近一次连接成功的时间戳（毫秒）。 */

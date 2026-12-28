@@ -30,6 +30,9 @@ import { rememberAgentWindow } from './window-policy'
 const RECONNECT_BASE_MS = 1_000
 /** Longest delay between reconnect attempts (ms). */
 const RECONNECT_CAP_MS = 30_000
+/** Stop after this many failed dial attempts until the user asks to retry. */
+const MAX_FAILED_DIALS = 3
+const PAUSE_KEY = 'localAgent.reconnectPaused'
 /** How often a connected socket sends `{ type: 'ping' }` (ms). */
 const HEARTBEAT_INTERVAL_MS = 25_000
 
@@ -44,6 +47,8 @@ let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null
 /** Current backoff delay; reset to the base on a successful connection. */
 let backoffMs = RECONNECT_BASE_MS
+let failedDials = 0
+let reconnectPaused = false
 
 let status: AgentStatus = {
   enabled: false,
@@ -56,18 +61,20 @@ const statusListeners = new Set<(next: AgentStatus) => void>()
 function setStatus(next: AgentStatus): void {
   // A caller that only updates e.g. `state` must not wipe the agent list.
   const agents = next.agents ?? status.agents
+  const paused = next.reconnectPaused ?? reconnectPaused
   // Broadcast only on an actual change to any published field.
   if (
     status.enabled === next.enabled &&
     status.url === next.url &&
     status.state === next.state &&
+    (status.reconnectPaused ?? false) === paused &&
     status.error === next.error &&
     status.connectedAt === next.connectedAt &&
     status.agents === agents
   ) {
     return
   }
-  status = { ...next, agents }
+  status = { ...next, agents, reconnectPaused: paused }
   for (const listener of [...statusListeners]) {
     try {
       listener(status)
@@ -111,9 +118,40 @@ function teardownSocket(): void {
   }
 }
 
+async function persistPaused(paused: boolean): Promise<void> {
+  try {
+    const storage = typeof chrome === 'undefined' ? undefined : chrome.storage?.session
+    if (!storage) return
+    if (paused) await storage.set({ [PAUSE_KEY]: true })
+    else await storage.remove(PAUSE_KEY)
+  } catch {
+    // The in-memory pause still protects this worker if session storage fails.
+  }
+}
+
+async function restorePaused(): Promise<boolean> {
+  try {
+    const storage = typeof chrome === 'undefined' ? undefined : chrome.storage?.session
+    if (!storage) return false
+    return (await storage.get(PAUSE_KEY))[PAUSE_KEY] === true
+  } catch {
+    return false
+  }
+}
+
+function pauseReconnects(): void {
+  reconnectPaused = true
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  void persistPaused(true)
+  setStatus({ ...status, state: 'disconnected', reconnectPaused: true, agents: [] })
+}
+
 /** Schedules one reconnect attempt; a pending timer swallows duplicates. */
 function scheduleReconnect(): void {
-  if (reconnectTimer !== null) return
+  if (reconnectPaused || reconnectTimer !== null) return
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null
     if (lastSettings && targetUrl) start(lastSettings)
@@ -242,6 +280,11 @@ async function applyAgentList(value: unknown): Promise<void> {
   setStatus({ ...status, agents })
 }
 
+function registerFailedDial(): void {
+  failedDials += 1
+  if (failedDials >= MAX_FAILED_DIALS) pauseReconnects()
+}
+
 /** Opens (or reuses) a connection to the given settings' normalized URL. */
 function start(settings: Settings): void {
   const url = normalizeLocalAgentUrl(settings.localAgentUrl)
@@ -264,6 +307,8 @@ function start(settings: Settings): void {
   // A new connection has no agent list yet; the adapter re-reports it on connect.
   setStatus({ enabled: true, url, state: 'connecting', agents: [] })
 
+  let opened = false
+  let transportError = false
   let ws: WebSocket
   try {
     ws = new WebSocket(url)
@@ -277,6 +322,7 @@ function start(settings: Settings): void {
       error: error instanceof Error ? error.message : String(error),
       agents: [],
     })
+    registerFailedDial()
     scheduleReconnect()
     return
   }
@@ -284,7 +330,11 @@ function start(settings: Settings): void {
 
   ws.onopen = () => {
     if (socket !== ws) return
+    opened = true
+    failedDials = 0
     backoffMs = RECONNECT_BASE_MS
+    reconnectPaused = false
+    void persistPaused(false)
     setStatus({
       enabled: true,
       url,
@@ -311,6 +361,7 @@ function start(settings: Settings): void {
 
   ws.onerror = () => {
     if (socket !== ws) return
+    transportError = true
     // Chrome reports a failed handshake as a console-style string ("WebSocket
     // connection to … failed: … net::ERR_CONNECTION_REFUSED"). That is the
     // normal state while no adapter is listening, so it stays out of the
@@ -329,6 +380,7 @@ function start(settings: Settings): void {
       error: event.reason || undefined,
       agents: [],
     })
+    if (!opened && transportError) registerFailedDial()
     scheduleReconnect()
   }
 }
@@ -338,7 +390,16 @@ function stop(): void {
   teardownSocket()
   targetUrl = ''
   lastSettings = null
-  setStatus({ enabled: false, url: DEFAULT_LOCAL_AGENT_URL, state: 'disconnected', agents: [] })
+  failedDials = 0
+  reconnectPaused = false
+  void persistPaused(false)
+  setStatus({
+    enabled: false,
+    url: DEFAULT_LOCAL_AGENT_URL,
+    state: 'disconnected',
+    reconnectPaused: false,
+    agents: [],
+  })
 }
 
 /**
@@ -348,8 +409,22 @@ function stop(): void {
  */
 async function sync(): Promise<void> {
   const settings = await getSettings()
-  if (settings.localAgentEnabled) start(settings)
-  else stop()
+  if (!settings.localAgentEnabled) {
+    stop()
+    return
+  }
+  if (!targetUrl) reconnectPaused = await restorePaused()
+  if (!reconnectPaused) start(settings)
+  else setStatus({ ...status, enabled: true, url: normalizeLocalAgentUrl(settings.localAgentUrl) })
+}
+
+async function reconnect(): Promise<void> {
+  const settings = await getSettings()
+  if (!settings.localAgentEnabled) return
+  failedDials = 0
+  reconnectPaused = false
+  await persistPaused(false)
+  start(settings)
 }
 
 /** Returns a snapshot of the current connection status. */
@@ -370,6 +445,7 @@ export const agentClient = {
   sync,
   start,
   stop,
+  reconnect,
   getStatus,
   subscribeStatus,
 }

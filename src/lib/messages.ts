@@ -647,6 +647,8 @@ export type Command =
   // --- Local agent bridge (see background/agent-client.ts) ---
   /** Current outbound WebSocket connection status to the local agent. */
   | { type: 'agent.status.get' }
+  /** Retry immediately after automatic reconnects were paused. */
+  | { type: 'agent.reconnect' }
   /**
    * Minimize this window's side panel into a floating page button. The
    * sender panel reports its own window (a window-level UI resolves it via

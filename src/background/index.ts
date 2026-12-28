@@ -1540,8 +1540,12 @@ async function handleCommand(
     case 'settings.set': {
       const previous = await getSettings()
       const settings = await setSettings(command.patch)
-      // The local-agent bridge reads settings: reconcile the connection now.
-      void agentClient.sync()
+      const agentConnectionChanged =
+        !previous.localAgentEnabled ||
+        previous.localAgentUrl !== settings.localAgentUrl ||
+        previous.localAgentToken !== settings.localAgentToken
+      if (settings.localAgentEnabled && agentConnectionChanged) void agentClient.reconnect()
+      else void agentClient.sync()
       // A lowered retention cap must take effect immediately rather than at
       // the next write: each store re-applies its own cap once, in the worker
       // that owns the storage keys.
@@ -1581,6 +1585,10 @@ async function handleCommand(
       }
 
     case 'agent.status.get':
+      return { type: 'agent.status', status: agentClient.getStatus() }
+
+    case 'agent.reconnect':
+      await agentClient.reconnect()
       return { type: 'agent.status', status: agentClient.getStatus() }
 
     case 'agent.windows.list':
