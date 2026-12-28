@@ -10,7 +10,7 @@
  */
 
 import {
-  UPDATE_ASSET_URL_PREFIX,
+  UPDATE_ASSET_URL_PREFIXES,
   UpdateFailure,
   type UpdateAssetInfo,
   type UpdateVariant,
@@ -51,7 +51,7 @@ export function pickReleaseAsset(assets: unknown, expectedName: string): UpdateA
   const rawDigest = candidate.digest
   if (
     typeof url !== 'string' ||
-    !url.startsWith(UPDATE_ASSET_URL_PREFIX) ||
+    !UPDATE_ASSET_URL_PREFIXES.some((prefix) => url.startsWith(prefix)) ||
     !url.endsWith(`/${expectedName}`)
   ) {
     throw new UpdateFailure('invalid-release', `The asset "${expectedName}" has an untrusted URL.`)

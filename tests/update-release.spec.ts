@@ -6,8 +6,9 @@ import { UpdateFailure } from '../src/lib/update/types'
 const DIGEST = `sha256:${'a'.repeat(64)}`
 const VERSION = '0.6.8'
 const TAG = `v${VERSION}`
-const RELEASE_URL = `https://github.com/dcc123456/cogflo/releases/tag/${TAG}`
-const ASSET_BASE = `https://github.com/dcc123456/cogflo/releases/download/${TAG}`
+const RELEASE_URL = `https://github.com/chanx88/cogflo/releases/tag/${TAG}`
+const ASSET_BASE = `https://github.com/chanx88/cogflo/releases/download/${TAG}`
+const LEGACY_RELEASE_BASE = `https://github.com/dcc123456/cogflo/releases`
 
 function asset(name: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -137,6 +138,33 @@ describe('parseLatestRelease', () => {
           currentVersion: '0.6.7',
           variant: 'ocr',
         }),
+      ),
+    ).toBe('invalid-release')
+  })
+
+  it('accepts release pages and assets from the pre-transfer repository URL', () => {
+    const parsed = parseLatestRelease(
+      payload({
+        html_url: `${LEGACY_RELEASE_BASE}/tag/${TAG}`,
+        assets: [
+          asset(`browser-copilot-${VERSION}-ocr.zip`, {
+            browser_download_url: `${LEGACY_RELEASE_BASE}/download/${TAG}/browser-copilot-${VERSION}-ocr.zip`,
+          }),
+        ],
+      }),
+      { currentVersion: '0.6.7', variant: 'ocr' },
+    )
+    expect(parsed.release.htmlUrl).toBe(`${LEGACY_RELEASE_BASE}/tag/${TAG}`)
+    expect(parsed.asset?.url).toContain('/dcc123456/cogflo/')
+  })
+
+  it('rejects a lookalike owner that merely contains a trusted prefix', () => {
+    expect(
+      failureCode(() =>
+        parseLatestRelease(
+          payload({ html_url: 'https://github.com/chanx88/cogflo.evil/releases/tag/v0.6.8' }),
+          { currentVersion: '0.6.7', variant: 'ocr' },
+        ),
       ),
     ).toBe('invalid-release')
   })

@@ -7,7 +7,7 @@
 
 import { expectedAssetName, pickReleaseAsset } from './asset'
 import {
-  UPDATE_RELEASES_URL,
+  UPDATE_TRUSTED_RELEASE_URL_PREFIXES,
   UpdateFailure,
   type UpdateAssetInfo,
   type UpdateReleaseInfo,
@@ -18,8 +18,6 @@ import { isNewerVersion, normalizeVersion, parseSemver } from './version'
 /** Release bodies are stored in `chrome.storage.local`; keep them bounded. */
 const MAX_NOTES_LENGTH = 4000
 
-const TAG_PAGE_PREFIX = `${UPDATE_RELEASES_URL}/tag/`
-
 /**
  * Reads the tag from the final URL of the `/releases/latest` redirect.
  *
@@ -28,14 +26,17 @@ const TAG_PAGE_PREFIX = `${UPDATE_RELEASES_URL}/tag/`
  * passes the same stable-version rule as the API path is accepted.
  */
 export function latestTagFromRedirectUrl(finalUrl: string): string | null {
-  if (!finalUrl.startsWith(TAG_PAGE_PREFIX)) return null
-  let pathname: string
+  let url: URL
   try {
-    pathname = new URL(finalUrl).pathname
+    url = new URL(finalUrl)
   } catch {
     return null
   }
-  const encoded = pathname.slice(new URL(TAG_PAGE_PREFIX).pathname.length).replace(/\/$/, '')
+  const prefix = UPDATE_TRUSTED_RELEASE_URL_PREFIXES.find((candidate) =>
+    finalUrl.startsWith(`${candidate}/tag/`),
+  )
+  if (!prefix) return null
+  const encoded = url.pathname.slice(new URL(`${prefix}/tag/`).pathname.length).replace(/\/$/, '')
   if (!encoded || encoded.includes('/')) return null
   let tag: string
   try {
@@ -93,7 +94,7 @@ export function parseLatestRelease(
   }
 
   const htmlUrl = readString(payload.html_url)
-  if (!htmlUrl.startsWith(`${UPDATE_RELEASES_URL}/`)) {
+  if (!UPDATE_TRUSTED_RELEASE_URL_PREFIXES.some((prefix) => htmlUrl.startsWith(`${prefix}/`))) {
     throw new UpdateFailure('invalid-release', 'The latest release has an untrusted page URL.')
   }
 

@@ -7,13 +7,24 @@
  * @module lib/update/types
  */
 
-export const UPDATE_REPO_OWNER = 'dcc123456'
+export const UPDATE_REPO_OWNER = 'chanx88'
 export const UPDATE_REPO_NAME = 'cogflo'
 export const UPDATE_RELEASES_URL = `https://github.com/${UPDATE_REPO_OWNER}/${UPDATE_REPO_NAME}/releases`
 export const UPDATE_LATEST_API_URL = `https://api.github.com/repos/${UPDATE_REPO_OWNER}/${UPDATE_REPO_NAME}/releases/latest`
 /** Public redirect to the newest tag page; reads without spending API quota. */
 export const UPDATE_LATEST_PAGE_URL = `${UPDATE_RELEASES_URL}/latest`
-export const UPDATE_ASSET_URL_PREFIX = `https://github.com/${UPDATE_REPO_OWNER}/${UPDATE_REPO_NAME}/releases/download/`
+/**
+ * GitHub keeps the pre-transfer repository URLs alive as redirects. Release
+ * payloads use the canonical owner while older links still arrive here, so
+ * both fixed origins are valid trust roots for page and download URLs.
+ */
+export const UPDATE_TRUSTED_RELEASE_URL_PREFIXES = [
+  UPDATE_RELEASES_URL,
+  `https://github.com/dcc123456/${UPDATE_REPO_NAME}/releases`,
+] as const
+export const UPDATE_ASSET_URL_PREFIXES = UPDATE_TRUSTED_RELEASE_URL_PREFIXES.map(
+  (prefix) => `${prefix}/download/`,
+)
 
 export const UPDATE_STATE_KEY = 'update.state'
 export const UPDATE_DISMISSED_KEY = 'update.dismissedVersion'

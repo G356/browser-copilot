@@ -162,7 +162,7 @@ describe('feedback dialog', () => {
     await submit()
 
     expect(calls).toHaveLength(1)
-    expect(calls[0]!.url).toBe('https://api.github.com/repos/dcc123456/cogflo/issues')
+    expect(calls[0]!.url).toBe('https://api.github.com/repos/chanx88/cogflo/issues')
     expect(calls[0]!.init!.method).toBe('POST')
     const payload = JSON.parse(String(calls[0]!.init!.body)) as { title: string; body: string }
     expect(payload.title).toBe('Settings crashes')

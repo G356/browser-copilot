@@ -78,7 +78,7 @@ describe('buildFeedbackIssue', () => {
 
 describe('feedback target', () => {
   it('points at the project repository', () => {
-    expect(FEEDBACK_ISSUE_REPO).toEqual({ owner: 'dcc123456', repo: 'cogflo' })
+    expect(FEEDBACK_ISSUE_REPO).toEqual({ owner: 'chanx88', repo: 'cogflo' })
   })
 })
 
