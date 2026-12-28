@@ -25,6 +25,8 @@ import { confirmDialog } from '../ui/confirm'
 import { toast } from '../ui/toast'
 
 interface RunningBoardProps {
+  /** Poll only while the history tab is visible. */
+  active?: boolean
   /**
    * Called whenever the board observes a run leaving the running set or a new
    * entry appearing in the finished set — the signal for the parent to reload
@@ -35,9 +37,13 @@ interface RunningBoardProps {
   busy?: boolean
 }
 
-export default function RunningBoard({ onSettled, busy }: RunningBoardProps): ReactElement {
+export default function RunningBoard({
+  active = true,
+  onSettled,
+  busy,
+}: RunningBoardProps): ReactElement {
   const t = useT()
-  const { running, finished, cancellingIds, cancel, refresh } = useRunningTasks()
+  const { running, finished, cancellingIds, cancel, refresh } = useRunningTasks(active)
   const [localBusy, setLocalBusy] = useState(false)
   // The board can be collapsed to reclaim vertical space. A newly started run
   // re-opens it automatically (see effect below); afterwards the user can

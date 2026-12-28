@@ -28,7 +28,7 @@ export interface RunningTasks {
   refresh: () => Promise<void>
 }
 
-export function useRunningTasks(): RunningTasks {
+export function useRunningTasks(enabled = true): RunningTasks {
   const [running, setRunning] = useState<RunningTaskView[]>([])
   const [finished, setFinished] = useState<FinishedTaskView[]>([])
   const [cancellingIds, setCancellingIds] = useState<Set<string>>(new Set())
@@ -37,7 +37,7 @@ export function useRunningTasks(): RunningTasks {
   const disposed = useRef(false)
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (inFlight.current) return
+    if (!enabled || inFlight.current) return
     inFlight.current = true
     try {
       const result = await sendCommand({ type: 'tasks.running' })
@@ -63,17 +63,18 @@ export function useRunningTasks(): RunningTasks {
     } finally {
       inFlight.current = false
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
     disposed.current = false
+    if (!enabled) return
     void refresh()
     const timer = setInterval(() => void refresh(), POLL_MS)
     return () => {
       disposed.current = true
       clearInterval(timer)
     }
-  }, [refresh])
+  }, [enabled, refresh])
 
   const cancel = useCallback(
     async (runId: string): Promise<void> => {

@@ -62,7 +62,7 @@ function emptyTask(): Draft {
   })
 }
 
-export default function TasksTab() {
+export default function TasksTab({ active = true }: { active?: boolean }) {
   const t = useT()
   const [tasks, setTasks] = useState<ScheduledTask[]>([])
   const [workflows, setWorkflows] = useState<Workflow[]>([])
@@ -74,7 +74,7 @@ export default function TasksTab() {
   const { highlightedId, flash } = useRowHighlight('bc:open-task', 'data-task-id')
   // Runs started from a schedule, Feishu, or this tab register the configured
   // task id, so each card can terminate its own run without opening History.
-  const { running, cancellingIds, cancel } = useRunningTasks()
+  const { running, cancellingIds, cancel } = useRunningTasks(active)
   const runningByTask = useMemo(() => {
     const byTask = new Map<string, string[]>()
     for (const run of running) {
@@ -110,8 +110,8 @@ export default function TasksTab() {
   }, [])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (active) void load()
+  }, [active, load])
 
   // Storage reconnects itself on the panel's first interaction after an
   // extension update (lib/fs-reconnect). Tasks/feishu/workflow lists were read

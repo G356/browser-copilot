@@ -120,7 +120,7 @@ function groupHistory(history: HistoryEntry[], conversations: ConversationMeta[]
   return order.map((key) => ({ key, title: titleOf(key), entries: map.get(key)! }))
 }
 
-export default function HistoryTab() {
+export default function HistoryTab({ active = true }: { active?: boolean }) {
   const t = useT()
   const [section, setSection] = useState<Section>('conversations')
   const [banner, setBanner] = useState<Banner>(null)
@@ -145,8 +145,8 @@ export default function HistoryTab() {
   }, [flash])
 
   useEffect(() => {
-    void reloadRuns()
-  }, [reloadRuns])
+    if (active) void reloadRuns()
+  }, [active, reloadRuns])
 
   // The storage folder can reconnect itself mid-session (lib/fs-reconnect)
   // after an extension update; lists read before that were cache/empty
@@ -188,7 +188,7 @@ export default function HistoryTab() {
         </Banner>
       )}
 
-      <RunningBoard onSettled={() => void reloadRuns()} />
+      <RunningBoard active={active} onSettled={() => void reloadRuns()} />
 
       <div className="tabs history-sections" role="tablist">
         {sections.map(({ id, label }) => (

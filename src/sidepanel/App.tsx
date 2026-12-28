@@ -340,13 +340,13 @@ export default function App() {
         <AgentsTab agents={agents} skills={skills} onChanged={refreshAgents} />
       </div>
       <div style={{ display: active === 'tasks' ? 'contents' : 'none' }}>
-        <TasksTab />
+        <TasksTab active={active === 'tasks'} />
       </div>
       <div style={{ display: active === 'workflows' ? 'contents' : 'none' }}>
-        <WorkflowsTab />
+        <WorkflowsTab active={active === 'workflows'} />
       </div>
       <div style={{ display: active === 'history' ? 'contents' : 'none' }}>
-        <HistoryTab />
+        <HistoryTab active={active === 'history'} />
       </div>
       <div style={{ display: active === 'marketplace' ? 'contents' : 'none' }}>
         <MarketplaceTab active={active === 'marketplace'} />

@@ -256,7 +256,7 @@ function GroupMoveMenu({
   )
 }
 
-export default function WorkflowsTab() {
+export default function WorkflowsTab({ active = true }: { active?: boolean }) {
   const t = useT()
   const [workflows, setWorkflows] = useState<Workflow[]>([])
   const [runs, setRuns] = useState<TaskRunLog[]>([])
@@ -275,7 +275,7 @@ export default function WorkflowsTab() {
   const [busy, setBusy] = useState(false)
   // Live runs, so a card can show "running" and terminate its own run instead
   // of making the user hunt for it in the History board.
-  const { running, cancellingIds, cancel } = useRunningTasks()
+  const { running, cancellingIds, cancel } = useRunningTasks(active)
   const runningByWorkflow = useMemo(() => {
     const byWorkflow = new Map<string, string[]>()
     for (const run of running) {
@@ -372,6 +372,7 @@ export default function WorkflowsTab() {
   )
 
   const load = useCallback(async () => {
+    if (!active) return
     try {
       const [workflowResult, runsResult, pendingResult, firstRunResult, groupResult] =
         await Promise.all([
@@ -414,7 +415,7 @@ export default function WorkflowsTab() {
     } catch (error) {
       setBanner({ kind: 'error', text: error instanceof Error ? error.message : String(error) })
     }
-  }, [probeResumePoints])
+  }, [active, probeResumePoints])
 
   useEffect(() => {
     void load()
@@ -448,6 +449,7 @@ export default function WorkflowsTab() {
   // here we only poll persisted state.
   const lastLoadRef = useRef(0)
   useEffect(() => {
+    if (!active) return
     const timer = setInterval(() => {
       // Avoid stacking requests when the worker is slow.
       if (Date.now() - lastLoadRef.current > 4000) {
@@ -456,7 +458,7 @@ export default function WorkflowsTab() {
       }
     }, 5000)
     return () => clearInterval(timer)
-  }, [load])
+  }, [active, load])
 
   const runNow = async (id: string): Promise<void> => {
     setBusy(true)

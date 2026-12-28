@@ -139,7 +139,7 @@ const flush = async (): Promise<void> => {
   })
 }
 
-const render = async (): Promise<{ container: HTMLElement; root: Root }> => {
+const render = async (active = true): Promise<{ container: HTMLElement; root: Root }> => {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -148,7 +148,7 @@ const render = async (): Promise<{ container: HTMLElement; root: Root }> => {
       createElement(
         I18nProvider,
         { value: { locale: 'en' as const, t: messagesFor('en') } },
-        createElement(WorkflowsTab),
+        createElement(WorkflowsTab, { active }),
       ),
     )
   })
@@ -270,6 +270,27 @@ describe('workflow card Resume action (M4)', () => {
     })
     expect(opened).toEqual([{ section: 'workflowRuns', runId: 'run-9' }])
     window.removeEventListener('bc:open-history', onOpen)
+
+    await act(async () => root.unmount())
+  })
+
+  it('does not load or poll workflow logs while the tab is hidden', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    workflows = [workflow('wf-broken', 'Broken flow')]
+    runs = [run('Broken flow', false, 200)]
+
+    const { root } = await render(false)
+    const reads = (): number =>
+      seen.filter((command) =>
+        ['workflows.list', 'tasks.runs', 'tasks.running'].includes(command.type),
+      ).length
+    expect(reads()).toBe(0)
+
+    await act(async () => {
+      vi.advanceTimersByTime(15_000)
+    })
+    await flush()
+    expect(reads()).toBe(0)
 
     await act(async () => root.unmount())
   })
