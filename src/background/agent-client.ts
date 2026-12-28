@@ -25,6 +25,7 @@ import type { AgentStatus, Settings } from '../lib/types'
 import { DEFAULT_LOCAL_AGENT_URL, normalizeLocalAgentUrl } from '../lib/types'
 import { processAgentRequest, type ExternalAgentResponse } from './agent-api'
 import { rememberAgentWindow } from './window-policy'
+import { AGENT_SOCKET_READY_STATE, createAgentSocket, type AgentSocketLike } from './agent-socket'
 
 /** First reconnect delay (ms); doubles on every failure until {@link RECONNECT_CAP_MS}. */
 const RECONNECT_BASE_MS = 1_000
@@ -38,7 +39,7 @@ const HEARTBEAT_INTERVAL_MS = 25_000
 
 // --- Module-scope mutable state (resets on worker eviction; that is fine) ----
 
-let socket: WebSocket | null = null
+let socket: AgentSocketLike | null = null
 /** The URL we are currently connecting to / connected to ('' when stopped). */
 let targetUrl = ''
 /** Settings used to open the current connection; reused for auth on replies. */
@@ -160,10 +161,10 @@ function scheduleReconnect(): void {
 }
 
 /** Sends a JSON ping every {@link HEARTBEAT_INTERVAL_MS} while the socket is open. */
-function startHeartbeat(ws: WebSocket): void {
+function startHeartbeat(ws: AgentSocketLike): void {
   stopHeartbeat()
   heartbeatTimer = setInterval(() => {
-    if (socket !== ws || ws.readyState !== WebSocket.OPEN) return
+    if (socket !== ws || ws.readyState !== AGENT_SOCKET_READY_STATE.OPEN) return
     try {
       ws.send(JSON.stringify({ type: 'ping' }))
     } catch {
@@ -182,7 +183,7 @@ function startHeartbeat(ws: WebSocket): void {
  * "serve which connection" selector. It is never routed through the request
  * processor and never gets a reply.
  */
-async function handleMessage(ws: WebSocket, event: MessageEvent): Promise<void> {
+async function handleMessage(ws: AgentSocketLike, event: { data: unknown }): Promise<void> {
   if (socket !== ws) return
   let message: unknown
   try {
@@ -215,7 +216,7 @@ async function handleMessage(ws: WebSocket, event: MessageEvent): Promise<void> 
 
   const payload = id !== undefined ? { ...response, id } : response
   try {
-    if (socket === ws && ws.readyState === WebSocket.OPEN) {
+    if (socket === ws && ws.readyState === AGENT_SOCKET_READY_STATE.OPEN) {
       ws.send(JSON.stringify(payload))
     }
   } catch {
@@ -294,8 +295,8 @@ function start(settings: Settings): void {
   if (
     socket !== null &&
     targetUrl === url &&
-    socket.readyState !== WebSocket.CLOSED &&
-    socket.readyState !== WebSocket.CLOSING
+    socket.readyState !== AGENT_SOCKET_READY_STATE.CLOSED &&
+    socket.readyState !== AGENT_SOCKET_READY_STATE.CLOSING
   ) {
     lastSettings = settings
     return
@@ -309,9 +310,9 @@ function start(settings: Settings): void {
 
   let opened = false
   let transportError = false
-  let ws: WebSocket
+  let ws: AgentSocketLike
   try {
-    ws = new WebSocket(url)
+    ws = createAgentSocket(url)
   } catch (error) {
     // Constructor threw (bad URL, no WebSocket support) — retry later.
     socket = null

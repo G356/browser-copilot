@@ -1877,7 +1877,7 @@ export async function cookieRemove(name: string, url: string): Promise<void> {
 
 let offscreenOpen = false
 
-async function ensureOffscreen(): Promise<void> {
+export async function ensureOffscreen(): Promise<void> {
   const has = await chrome.offscreen.hasDocument()
   if (has) {
     offscreenOpen = true

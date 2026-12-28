@@ -20,6 +20,11 @@
  */
 
 import { pickOcrCandidate } from '../lib/ocr-candidates'
+import {
+  AGENT_SOCKET_PORT,
+  type AgentSocketEvent,
+  type AgentSocketPortMessage,
+} from '../lib/agent-socket'
 
 /**
  * Type-only handle to Tesseract.js — erased at build time, no runtime import.
@@ -86,6 +91,51 @@ void chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   // Keep the message channel open until the async handler responds.
   return true
+})
+
+// --- Local-agent WebSocket relay ----------------------------------------------
+// Network failures here stay in this page's console instead of becoming
+// service-worker extension errors. The background owns reconnect policy and
+// all protocol handling; this relay only moves bytes.
+
+let agentSocket: WebSocket | null = null
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== AGENT_SOCKET_PORT) return
+  agentSocket?.close()
+  agentSocket = null
+
+  const emit = (event: AgentSocketEvent): void => {
+    try {
+      port.postMessage(event)
+    } catch {
+      // The service worker disconnected; onDisconnect closes the socket.
+    }
+  }
+
+  port.onMessage.addListener((raw: unknown) => {
+    const message = raw as AgentSocketPortMessage
+    if (message.type === 'connect') {
+      const socket = new WebSocket(message.url)
+      agentSocket = socket
+      socket.onopen = () => emit({ type: 'open' })
+      socket.onmessage = (event) => emit({ type: 'message', data: event.data })
+      socket.onerror = () => emit({ type: 'error' })
+      socket.onclose = (event) =>
+        emit({ type: 'close', reason: event.reason, wasClean: event.wasClean })
+      return
+    }
+    if (message.type === 'send') {
+      if (agentSocket?.readyState === WebSocket.OPEN) agentSocket.send(message.data)
+      return
+    }
+    if (message.type === 'close') agentSocket?.close()
+  })
+
+  port.onDisconnect.addListener(() => {
+    agentSocket?.close()
+    agentSocket = null
+  })
 })
 
 // --- Local OCR (Tesseract.js) --------------------------------------------------
