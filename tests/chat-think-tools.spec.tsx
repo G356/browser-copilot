@@ -136,6 +136,14 @@ async function broadcast(message: unknown): Promise<void> {
   })
 }
 
+async function toggleDetails(card: HTMLDetailsElement, open: boolean): Promise<void> {
+  await act(async () => {
+    card.open = open
+    card.dispatchEvent(new Event('toggle'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
 describe('assistant turn · reasoning, tools and split replies', () => {
   it('keeps think blocks, tool calls and all text segments in one ordered bubble', async () => {
     const { container, root } = await renderChat()
@@ -194,6 +202,118 @@ describe('assistant turn · reasoning, tools and split replies', () => {
       // The reasoning block auto-collapses when the turn finishes.
       const thinkAfter = container.querySelector('[data-kind="think"]') as HTMLDetailsElement
       expect(thinkAfter.open).toBe(false)
+    } finally {
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+    }
+  })
+
+  it('shows sanitized arguments while running and full details after completion', async () => {
+    const { container, root } = await renderChat()
+    try {
+      await push({
+        type: 'tool.start',
+        name: 'fill',
+        summary: 'Fill Password',
+        argsDetail: {
+          text: '{\n  "label": "Password",\n  "value": "••••••••"\n}',
+          truncated: false,
+          totalChars: 48,
+        },
+      })
+
+      let card = container.querySelector('details[data-kind="tool"]') as HTMLDetailsElement
+      expect(card).toBeTruthy()
+      expect(card.hasAttribute('open')).toBe(false)
+      expect(card.querySelector('[data-tool-details]')).toBeNull()
+
+      await toggleDetails(card, true)
+      expect(card.textContent).toContain('Arguments')
+      expect(card.textContent).toContain('"label": "Password"')
+      expect(card.textContent).toContain('"value": "••••••••"')
+      expect(card.textContent).toContain('Waiting for the tool result…')
+      expect(card.textContent).not.toContain('correct horse')
+
+      await push({
+        type: 'tool.result',
+        name: 'fill',
+        summary: 'Filled Password',
+        ok: true,
+        argsDetail: {
+          text: '{\n  "label": "Password",\n  "value": "••••••••"\n}',
+          truncated: false,
+          totalChars: 48,
+        },
+        resultDetail: {
+          text: '{\n  "ok": true,\n  "field": "password"\n}',
+          truncated: false,
+          totalChars: 31,
+        },
+      })
+
+      card = container.querySelector('details[data-kind="tool"]') as HTMLDetailsElement
+      expect(card.open).toBe(true)
+      expect(card.dataset.state).toBe('success')
+      expect(card.textContent).toContain('"ok": true')
+      expect(card.textContent).toContain('"field": "password"')
+      expect(card.textContent).not.toContain('Waiting for the tool result…')
+
+      await toggleDetails(card, false)
+      await toggleDetails(card, true)
+      expect(card.textContent).toContain('"ok": true')
+      expect(container.querySelectorAll('details[data-kind="tool"]')).toHaveLength(1)
+    } finally {
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+    }
+  })
+
+  it('restores argument and result details and keeps legacy summaries available', async () => {
+    const { container, root } = await renderChat()
+    try {
+      await push({
+        type: 'restore',
+        running: false,
+        messages: [
+          {
+            role: 'tool',
+            text: '← load_tools: loaded tabs',
+            toolOk: true,
+            argsDetail: {
+              text: '{\n  "groups": ["tabs"]\n}',
+              truncated: false,
+              totalChars: 23,
+            },
+            resultDetail: {
+              text: '{\n  "loaded": ["list_tabs"]\n}',
+              truncated: false,
+              totalChars: 29,
+            },
+          },
+          {
+            role: 'tool',
+            text: '← click: clicked #go',
+            toolOk: true,
+          },
+        ],
+      })
+
+      const cards = [
+        ...container.querySelectorAll('details[data-kind="tool"]'),
+      ] as HTMLDetailsElement[]
+      expect(cards).toHaveLength(2)
+
+      await toggleDetails(cards[0]!, true)
+      expect(cards[0]!.textContent).toContain('"groups": ["tabs"]')
+      expect(cards[0]!.textContent).toContain('"loaded": ["list_tabs"]')
+
+      await toggleDetails(cards[1]!, true)
+      expect(cards[1]!.textContent).toContain('Arguments were not recorded')
+      expect(cards[1]!.textContent).toContain('clicked #go')
     } finally {
       await act(async () => {
         root.unmount()

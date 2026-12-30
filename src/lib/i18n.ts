@@ -771,6 +771,12 @@ export interface Messages {
   chatToolRunning: string
   chatToolSucceeded: string
   chatToolFailed: string
+  chatToolArguments: string
+  chatToolResult: string
+  chatToolArgumentsUnavailable: string
+  chatToolResultPending: string
+  chatToolDetailEmpty: string
+  chatToolDetailTruncated: (params: { shown: number; total: number }) => string
   /** Elapsed-seconds chip on the live progress phase and running tool cards. */
   elapsedSeconds: (params: { s: number }) => string
   chatApprove: string
@@ -2671,6 +2677,13 @@ const en: Messages = {
   chatToolRunning: 'running…',
   chatToolSucceeded: 'Succeeded',
   chatToolFailed: 'Failed',
+  chatToolArguments: 'Arguments',
+  chatToolResult: 'Result',
+  chatToolArgumentsUnavailable: 'Arguments were not recorded for this earlier call.',
+  chatToolResultPending: 'Waiting for the tool result…',
+  chatToolDetailEmpty: '(empty)',
+  chatToolDetailTruncated: ({ shown, total }) =>
+    `Showing the first ${shown.toLocaleString()} of ${total.toLocaleString()} characters.`,
   elapsedSeconds: ({ s }) => `${s}s`,
   chatApprove: 'Approve',
   chatDecline: 'Decline',
@@ -4507,6 +4520,13 @@ const zhCN: Messages = {
   chatToolRunning: '执行中…',
   chatToolSucceeded: '成功',
   chatToolFailed: '失败',
+  chatToolArguments: '调用参数',
+  chatToolResult: '完整结果',
+  chatToolArgumentsUnavailable: '这次较早的调用没有保存参数。',
+  chatToolResultPending: '等待工具返回结果…',
+  chatToolDetailEmpty: '（空内容）',
+  chatToolDetailTruncated: ({ shown, total }) =>
+    `仅显示前 ${shown.toLocaleString()} 个字符，共 ${total.toLocaleString()} 个字符。`,
   elapsedSeconds: ({ s }) => `${s} 秒`,
   chatApprove: '允许',
   chatDecline: '拒绝',

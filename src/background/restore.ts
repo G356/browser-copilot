@@ -14,6 +14,7 @@ import { isCompactionSummaryText } from '../lib/context-compact'
 import { toAttachmentSummaries } from '../lib/attachments'
 import type { WireMessage } from '../lib/llm'
 import { toolOutputSucceeded } from '../lib/tool-error'
+import { toolArgumentsForDisplay, toolResultForDisplay } from '../lib/tool-call-display'
 import { summarizeToolResult } from './agent'
 
 /** One replayed transcript entry, shaped for the side panel. */
@@ -25,6 +26,9 @@ export interface RestoreMessage {
   skillName?: string
   /** Structured tool outcome, recovered from the original result payload. */
   toolOk?: boolean
+  /** Sanitized model arguments and raw result for the expanded card. */
+  argsDetail?: ReturnType<typeof toolArgumentsForDisplay>
+  resultDetail?: ReturnType<typeof toolResultForDisplay>
 }
 
 /**
@@ -100,11 +104,19 @@ export function toRestoreMessages(
   // replayed tool result can be labeled with its action instead of dumped as
   // raw JSON. The stored tool content is the raw result string; the
   // human-readable chip is regenerated here the same way live turns do.
-  const toolNames = new Map<string, string>()
+  const toolCalls = new Map<
+    string,
+    { name: string; argsDetail: ReturnType<typeof toolArgumentsForDisplay> }
+  >()
   for (const entry of history) {
     if (entry.role !== 'assistant' || !entry.tool_calls) continue
     for (const call of entry.tool_calls) {
-      if (call.id && call.function?.name) toolNames.set(call.id, call.function.name)
+      if (call.id && call.function?.name) {
+        toolCalls.set(call.id, {
+          name: call.function.name,
+          argsDetail: toolArgumentsForDisplay(call.function.name, call.function.arguments),
+        })
+      }
     }
   }
   return history
@@ -130,11 +142,14 @@ export function toRestoreMessages(
     })
     .map((entry) => {
       if (entry.role === 'tool') {
-        const name = toolNames.get(entry.tool_call_id) ?? 'tool'
+        const call = toolCalls.get(entry.tool_call_id)
+        const name = call?.name ?? entry.name ?? 'tool'
         return {
           role: 'tool' as const,
           text: `← ${name}: ${summarizeToolResult(name, entry.content)}`,
           toolOk: toolOutputSucceeded(entry.content),
+          ...(call ? { argsDetail: call.argsDetail } : {}),
+          resultDetail: toolResultForDisplay(entry.content),
         }
       }
       if (entry.role === 'user') {

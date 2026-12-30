@@ -83,6 +83,38 @@ export interface RiskTargetInfo {
 
 export type RiskTargetResolver = (args: Record<string, unknown>) => RiskTargetInfo | undefined
 
+/** Whether the resolved target is a password/credential field. */
+export function isCredentialTarget(info: RiskTargetInfo | undefined): boolean {
+  if (!info) return false
+  const targetText = readTarget(info)
+  return CREDENTIAL_TYPES.has((info.type ?? '').toLowerCase()) || CREDENTIALS.test(targetText.text)
+}
+
+/**
+ * Whether an action's own `value` must be hidden in displayed arguments.
+ * Callers can supply the live snapshot resolver; restored calls fall back to
+ * the hydrated target stored in their arguments.
+ */
+export function shouldHideToolValue(
+  name: string,
+  args: Record<string, unknown>,
+  resolve?: RiskTargetResolver,
+): boolean {
+  if (name === 'get_secret') return true
+  if (name !== 'fill') return false
+  const target =
+    args.target && typeof args.target === 'object' ? (args.target as Target) : undefined
+  const fallback = {
+    ...(typeof args.label === 'string' ? { name: args.label } : {}),
+    ...(typeof args.type === 'string' ? { type: args.type } : {}),
+    ...(target ? { target } : {}),
+  }
+  const info = resolve?.(args) ?? (Object.keys(fallback).length > 0 ? fallback : undefined)
+  // An unresolved ref in a restored transcript no longer tells us whether the
+  // field was a password. Hide the value rather than guessing it is ordinary.
+  return !info || isCredentialTarget(info)
+}
+
 /**
  * Element actions: the ones where what the element IS decides the risk. Other
  * actions are judged by name alone.
@@ -166,10 +198,8 @@ function assessElementAction(
   const info = resolve?.(args)
   // Filling a saved credential types it into the page; the tool is `get_secret`
   // but the effect is the password entry the user wants stopped.
+  if (isCredentialTarget(info)) return { risky: true, reason: 'credentials' }
   const targetText = readTarget(info)
-  const credentialField =
-    CREDENTIAL_TYPES.has((info?.type ?? '').toLowerCase()) || CREDENTIALS.test(targetText.text)
-  if (credentialField) return { risky: true, reason: 'credentials' }
   const keyword = keywordReason(targetText.text)
   if (keyword) return { risky: true, reason: keyword }
   // A named element that matched no risk keyword is known-safe. An element with

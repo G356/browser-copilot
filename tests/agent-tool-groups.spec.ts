@@ -194,13 +194,31 @@ describe('load_tools round trip', () => {
     const history: { role: string; name?: string; content?: string }[] = [
       { role: 'user', content: 'open a new tab' },
     ]
-    const d = deps()
+    const sent: AgentServerMessage[] = []
+    const d = deps({ send: (message) => sent.push(message) })
     await runAgentTurn(history as never, d as never)
 
     const result = toolResult(history, 'load_tools')
     expect(result.loaded).toEqual(['tabs'])
     expect(advertisedNames(0)).not.toContain('tab_new')
     expect(advertisedNames(1)).toContain('tab_new')
+
+    const started = sent.find((message) => message.type === 'tool.start')
+    const finished = sent.find((message) => message.type === 'tool.result')
+    expect(started).toMatchObject({
+      type: 'tool.start',
+      name: 'load_tools',
+      argsDetail: { truncated: false },
+    })
+    expect(started?.type === 'tool.start' && started.argsDetail?.text).toContain('"tabs"')
+    expect(finished).toMatchObject({
+      type: 'tool.result',
+      name: 'load_tools',
+      ok: true,
+      argsDetail: { truncated: false },
+      resultDetail: { truncated: false },
+    })
+    expect(finished?.type === 'tool.result' && finished.resultDetail?.text).toContain('"loaded"')
   })
 
   it('auto-loads the group on a direct call and tells the model to retry', async () => {

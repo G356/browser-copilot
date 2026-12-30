@@ -410,6 +410,57 @@ describe('toRestoreMessages', () => {
     expect(out[2]!.text).toContain('read_current_page')
   })
 
+  it('restores detailed arguments and results by tool_call_id for parallel calls', () => {
+    const history: WireMessage[] = [
+      {
+        role: 'assistant',
+        content: '',
+        tool_calls: [
+          {
+            id: 'c-click',
+            type: 'function',
+            function: { name: 'click', arguments: JSON.stringify({ css: '#go' }) },
+          },
+          {
+            id: 'c-fill',
+            type: 'function',
+            function: {
+              name: 'fill',
+              arguments: JSON.stringify({ ref: 'e2', value: 'correct horse' }),
+            },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        tool_call_id: 'c-fill',
+        name: 'fill',
+        content: JSON.stringify({ ok: true, field: 'password' }),
+      },
+      {
+        role: 'tool',
+        tool_call_id: 'c-click',
+        name: 'click',
+        content: 'clicked #go',
+      },
+    ]
+
+    const out = toRestoreMessages(history)
+    const toolEntries = out.filter((entry) => entry.role === 'tool')
+    expect(toolEntries).toHaveLength(2)
+    const fill = toolEntries[0]!
+    const click = toolEntries[1]!
+
+    expect(fill.text).toContain('fill')
+    expect(fill.argsDetail?.text).toContain('"value": "••••••••"')
+    expect(fill.argsDetail?.text).not.toContain('correct horse')
+    expect(fill.resultDetail?.text).toContain('"field": "password"')
+
+    expect(click.text).toContain('click')
+    expect(click.argsDetail?.text).toContain('"css": "#go"')
+    expect(click.resultDetail?.text).toBe('clicked #go')
+  })
+
   it('restores structured tool failures without reading the summary text', () => {
     const history: WireMessage[] = [
       {

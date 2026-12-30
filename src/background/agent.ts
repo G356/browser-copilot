@@ -113,7 +113,12 @@ import {
 import { inspectImage, preprocessImage, recognizeImage, resolveVisionTarget } from '../lib/vision'
 import { evaluateArithmetic } from '../lib/ocr-candidates'
 import { fetchImageAsDataUrl } from '../lib/fetch-image'
-import { assessActionRisk, isIrreversibleCall, type RiskTargetInfo } from '../lib/action-risk'
+import {
+  assessActionRisk,
+  isIrreversibleCall,
+  shouldHideToolValue,
+  type RiskTargetInfo,
+} from '../lib/action-risk'
 import { DEFAULT_SYSTEM_PROMPT } from '../lib/system-prompt'
 import {
   buildToolErrorContext,
@@ -126,6 +131,7 @@ import {
   toolOutputSucceeded,
 } from '../lib/tool-error'
 import { wrapAgentNote } from '../lib/agent-note'
+import { toolArgumentsForDisplay, toolResultForDisplay } from '../lib/tool-call-display'
 import {
   emptyProgressState,
   evaluateProgress,
@@ -3203,6 +3209,7 @@ function describeAction(
   name: string,
   args: Record<string, unknown>,
   snapshotTargets?: ToolContext['snapshotTargets'],
+  maskSensitiveValue = false,
 ): string {
   const label = typeof args.label === 'string' ? args.label : undefined
   const refTarget = typeof args.ref === 'string' ? snapshotTargets?.get(args.ref) : undefined
@@ -3218,7 +3225,13 @@ function describeAction(
       const listed = steps
         .slice(0, 6)
         .map(
-          (step, i) => `${i + 1}. ${describeAction(String(step?.tool ?? '?'), step?.args ?? {})}`,
+          (step, i) =>
+            `${i + 1}. ${describeAction(
+              String(step?.tool ?? '?'),
+              step?.args ?? {},
+              snapshotTargets,
+              maskSensitiveValue,
+            )}`,
         )
       const more = steps.length > 6 ? `… (+${steps.length - 6} more steps)` : ''
       return `Run a ${steps.length}-step plan:\n${listed.join('\n')}${more ? `\n${more}` : ''}`
@@ -3240,12 +3253,18 @@ function describeAction(
       return 'Read browser console messages'
     case 'click':
       return `Click ${targetLabel}`
-    case 'fill':
-      return `Type into ${targetLabel}${
-        typeof args.value === 'string' && args.value.length > 0
-          ? `: "${args.value.length > 40 ? `${args.value.slice(0, 40)}…` : args.value}"`
-          : ''
-      }`
+    case 'fill': {
+      const rawValue = typeof args.value === 'string' ? args.value : ''
+      const hideValue =
+        maskSensitiveValue &&
+        shouldHideToolValue(name, args, (stepArgs) => riskTargetOf(stepArgs, snapshotTargets))
+      const shownValue = hideValue
+        ? '••••••••'
+        : rawValue.length > 40
+          ? `${rawValue.slice(0, 40)}…`
+          : rawValue
+      return `Type into ${targetLabel}${rawValue.length > 0 ? `: "${shownValue}"` : ''}`
+    }
     case 'fill_form': {
       // The batch card names the fields, not their content — the user is
       // approving "fill this form", and a password value must not sit on a card.
@@ -6689,12 +6708,23 @@ async function runOneToolCall(
   // refused before reaching it must not inherit the previous step's record.
   ctx.operatorAudit = undefined
   let resultOk = true
+  let resultContent: string | undefined
+  let argsDetail: ReturnType<typeof toolArgumentsForDisplay> | undefined = toolArgumentsForDisplay(
+    name,
+    call.function.arguments,
+  )
   const pushResult = (content: string): void => {
     resultOk = toolOutputSucceeded(content)
+    resultContent = content
     history.push({ role: 'tool', tool_call_id: call.id, content, name })
   }
   const sendToolResult = (message: Extract<AgentServerMessage, { type: 'tool.result' }>): void => {
-    deps.send({ ...message, ok: resultOk })
+    deps.send({
+      ...message,
+      ok: resultOk,
+      ...(argsDetail ? { argsDetail } : {}),
+      ...(resultContent !== undefined ? { resultDetail: toolResultForDisplay(resultContent) } : {}),
+    })
   }
   // Only unchangeable failures are charged: a stale ref or a timeout is what
   // the next attempt (with fresh state) is supposed to fix.
@@ -6727,6 +6757,9 @@ async function runOneToolCall(
   // selectorFromArgs) builds replayable selectors from `args.target`. Persist
   // the resolved durable target so a ref-only call does not lose the locator.
   args = hydrateRecordArgs(ctx, args)
+  argsDetail = toolArgumentsForDisplay(name, JSON.stringify(args), (displayArgs) =>
+    riskTargetOf(displayArgs, ctx.snapshotTargets),
+  )
 
   // Progress gates (spec R1): an explicit blocker refuses every page action,
   // and a stagnation block refuses only the identical call — a different
@@ -6766,7 +6799,8 @@ async function runOneToolCall(
   deps.send({
     type: 'tool.start',
     name,
-    summary: describeAction(name, args, ctx.snapshotTargets),
+    summary: describeAction(name, args, ctx.snapshotTargets, true),
+    argsDetail,
   })
 
   // Defence in depth: a disabled tool's schema is withheld, but a model may

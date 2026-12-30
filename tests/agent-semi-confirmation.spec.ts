@@ -106,6 +106,79 @@ describe('semi-auto confirmation at dispatch', () => {
     expect(String(result['error'] ?? '')).toContain('declined')
   })
 
+  it('masks a credential value in the live tool summary and expanded arguments', async () => {
+    streamMock
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          toolCall('c1', 'fill', {
+            ...clickTarget('Password'),
+            value: 'correct horse',
+          }),
+        ],
+      } as never)
+      .mockResolvedValueOnce({ content: 'done', toolCalls: [] } as never)
+
+    const sent: AgentServerMessage[] = []
+    const confirm = vi.fn(async () => false)
+    const history: { role: string; name?: string; content?: string }[] = [
+      { role: 'user', content: 'sign in' },
+    ]
+    await runAgentTurn(
+      history as never,
+      deps({ send: (message) => sent.push(message), confirm }) as never,
+    )
+
+    const started = sent.find((message) => message.type === 'tool.start')
+    expect(started).toMatchObject({
+      type: 'tool.start',
+      summary: 'Type into "Password": "••••••••"',
+    })
+    expect(started?.type === 'tool.start' && started.argsDetail?.text).toContain('••••••••')
+    expect(JSON.stringify(sent)).not.toContain('correct horse')
+  })
+
+  it('masks credential values nested in a plan summary and arguments', async () => {
+    streamMock
+      .mockResolvedValueOnce({
+        content: '',
+        toolCalls: [
+          toolCall('c1', 'run_plan', {
+            steps: [
+              {
+                tool: 'fill',
+                args: {
+                  ...clickTarget('Password'),
+                  value: 'correct horse battery staple',
+                },
+              },
+            ],
+          }),
+        ],
+      } as never)
+      .mockResolvedValueOnce({ content: 'done', toolCalls: [] } as never)
+
+    const sent: AgentServerMessage[] = []
+    const history: { role: string; name?: string; content?: string }[] = [
+      { role: 'user', content: 'sign in' },
+    ]
+    await runAgentTurn(
+      history as never,
+      deps({
+        send: (message) => sent.push(message),
+        confirm: vi.fn(async () => false),
+      }) as never,
+    )
+
+    const started = sent.find((message) => message.type === 'tool.start')
+    expect(started?.type === 'tool.start' && started.summary).toContain('••••••••')
+    expect(started?.type === 'tool.start' && started.summary).not.toContain(
+      'correct horse battery staple',
+    )
+    expect(started?.type === 'tool.start' && started.argsDetail?.text).toContain('••••••••')
+    expect(JSON.stringify(sent)).not.toContain('correct horse battery staple')
+  })
+
   it('does not ask before scrolling', async () => {
     streamMock
       .mockResolvedValueOnce({

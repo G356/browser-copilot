@@ -37,6 +37,7 @@ import type { WorkflowReview } from './workflow/review-patch'
 import type { RepeatSuggestion } from './workflow/loop-collapse'
 import type { SelectorProbeResult } from './workflow/selector-probe'
 import type { AttachmentDescriptor, AttachmentSummary } from './attachments'
+import type { ToolCallDetail } from './tool-call-display'
 import type { UpdateState } from './update/types'
 import type { RunInputRequest } from './workflow/run-input'
 
@@ -721,6 +722,8 @@ export type CommandResult =
         /** Skill slash-picked for the turn, shown as its `/name` tag. */
         skillName?: string
         toolOk?: boolean
+        argsDetail?: ToolCallDetail
+        resultDetail?: ToolCallDetail
       }[]
     }
   | { type: 'conversations.rename' }
@@ -1111,8 +1114,20 @@ export type AgentClientMessage =
 export type AgentServerMessage =
   | { type: 'delta'; text: string }
   | { type: 'thinking'; text: string }
-  | { type: 'tool.start'; name: string; summary?: string }
-  | { type: 'tool.result'; name: string; summary: string; ok?: boolean }
+  | {
+      type: 'tool.start'
+      name: string
+      summary?: string
+      argsDetail?: ToolCallDetail
+    }
+  | {
+      type: 'tool.result'
+      name: string
+      summary: string
+      ok?: boolean
+      argsDetail?: ToolCallDetail
+      resultDetail?: ToolCallDetail
+    }
   | {
       type: 'confirm.request'
       requestId: string
@@ -1238,6 +1253,8 @@ export type AgentServerMessage =
         /** Skill slash-picked for the turn, shown as its `/name` tag. */
         skillName?: string
         toolOk?: boolean
+        argsDetail?: ToolCallDetail
+        resultDetail?: ToolCallDetail
       }[]
       running: boolean
       /**

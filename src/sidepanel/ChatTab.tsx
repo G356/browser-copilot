@@ -35,6 +35,7 @@ import {
 } from '../lib/storage'
 import { freeAccessOf } from '../lib/providers'
 import { isCompactionSummaryText } from '../lib/context-compact'
+import type { ToolCallDetail } from '../lib/tool-call-display'
 import { isTriggerNode } from '../lib/workflow/migrate'
 import { generateWorkflowName } from '../lib/workflow/generation-goal'
 import {
@@ -173,6 +174,9 @@ interface Entry {
   toolSummary?: string
   /** Structured execution outcome; absent only in pre-outcome restored events. */
   toolOk?: boolean
+  /** Sanitized call arguments and raw result shown in the expanded card. */
+  toolArgsDetail?: ToolCallDetail
+  toolResultDetail?: ToolCallDetail
   /** Panel-side clock tick when this entry appeared, for the running elapsed. */
   startedAt?: number
   /** Reasoning (`role === 'thinking'`) finished streaming; set on first answer delta or tool.start. */
@@ -791,12 +795,48 @@ function AssistantContent({ text, live }: { text: string; live: boolean }) {
   )
 }
 
+function ToolDetailSection({
+  label,
+  detail,
+  unavailable,
+  t,
+}: {
+  label: string
+  detail?: ToolCallDetail
+  unavailable: string
+  t: ChatT
+}) {
+  return (
+    <section data-tool-detail-section={label}>
+      <h4 className="mb-1 text-[11px] font-medium text-ink">{label}</h4>
+      {detail ? (
+        <>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-panel px-2 py-1.5 font-mono text-[11px] leading-relaxed text-muted">
+            {detail.text || t.chatToolDetailEmpty}
+          </pre>
+          {detail.truncated && (
+            <p className="mt-1 text-[10px] text-muted">
+              {t.chatToolDetailTruncated({
+                shown: detail.text.length,
+                total: detail.totalChars,
+              })}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="text-[11px] text-muted">{unavailable}</p>
+      )}
+    </section>
+  )
+}
+
 /**
  * One tool call embedded inside an agent turn: a compact card instead of a
- * loose chip floating between reply bubbles. Shows a spinner until the result
- * summary arrives; the completed card expands to reveal the full summary.
+ * loose chip floating between reply bubbles. Completed and running calls can
+ * reveal the sanitized arguments; completed calls also show the raw result.
  */
 function ToolCallCard({ entry, t, now }: { entry: Entry; t: ChatT; now: number }) {
+  const [hasOpened, setHasOpened] = useState(false)
   const name = entry.toolName ?? 'tool'
   const summary = entry.toolSummary
   const intent = entry.toolIntent
@@ -833,24 +873,19 @@ function ToolCallCard({ entry, t, now }: { entry: Entry; t: ChatT; now: number }
     </div>
   )
 
-  if (running) {
-    return (
-      <div className={`${baseClass} flex items-center`} data-kind="tool" data-state={state}>
-        {inner}
-      </div>
-    )
-  }
-
   return (
     <details
       className={`${baseClass} group/tool`}
       data-kind="tool"
       data-state={state}
       data-ok={String(!failed)}
+      onToggle={(event) => {
+        if (event.currentTarget.open) setHasOpened(true)
+      }}
     >
       <summary
         className="flex cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden"
-        title={summary || undefined}
+        title={summary || intent || undefined}
       >
         {inner}
         <ChevronRight
@@ -859,9 +894,27 @@ function ToolCallCard({ entry, t, now }: { entry: Entry; t: ChatT; now: number }
           size={12}
         />
       </summary>
-      <div className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[11px] leading-relaxed text-muted">
-        {summary}
-      </div>
+      {hasOpened && (
+        <div className="mt-2 flex flex-col gap-2 border-t border-border pt-2" data-tool-details>
+          <ToolDetailSection
+            label={t.chatToolArguments}
+            detail={entry.toolArgsDetail}
+            unavailable={t.chatToolArgumentsUnavailable}
+            t={t}
+          />
+          <ToolDetailSection
+            label={t.chatToolResult}
+            detail={
+              entry.toolResultDetail ??
+              (!running && summary !== undefined
+                ? { text: summary, truncated: false, totalChars: summary.length }
+                : undefined)
+            }
+            unavailable={running ? t.chatToolResultPending : t.chatToolArgumentsUnavailable}
+            t={t}
+          />
+        </div>
+      )}
     </details>
   )
 }
@@ -2408,6 +2461,8 @@ export default function ChatTab({ skills, activeSkillId, onSelectSkill, active =
                     toolName: name,
                     toolSummary: summary,
                     toolOk: entry.toolOk !== false,
+                    ...(entry.argsDetail ? { toolArgsDetail: entry.argsDetail } : {}),
+                    ...(entry.resultDetail ? { toolResultDetail: entry.resultDetail } : {}),
                   }
                 }
                 return {
@@ -2509,6 +2564,7 @@ export default function ChatTab({ skills, activeSkillId, onSelectSkill, active =
               text: '',
               toolName: message.name,
               ...(message.summary ? { toolIntent: message.summary } : {}),
+              ...(message.argsDetail ? { toolArgsDetail: message.argsDetail } : {}),
               startedAt: Date.now(),
             })
             if (modeRef.current === 'workflow') {
@@ -2566,12 +2622,20 @@ export default function ChatTab({ skills, activeSkillId, onSelectSkill, active =
                     toolName: message.name,
                     toolSummary: message.summary,
                     toolOk: message.ok !== false,
+                    ...(message.argsDetail ? { toolArgsDetail: message.argsDetail } : {}),
+                    ...(message.resultDetail ? { toolResultDetail: message.resultDetail } : {}),
                   },
                 ]
               }
               return prev.map((entry, index) =>
                 index === pending
-                  ? { ...entry, toolSummary: message.summary, toolOk: message.ok !== false }
+                  ? {
+                      ...entry,
+                      toolSummary: message.summary,
+                      toolOk: message.ok !== false,
+                      ...(message.argsDetail ? { toolArgsDetail: message.argsDetail } : {}),
+                      ...(message.resultDetail ? { toolResultDetail: message.resultDetail } : {}),
+                    }
                   : entry,
               )
             })
