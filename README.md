@@ -447,7 +447,10 @@ synced, not encrypted) — use a local model if that's unacceptable.
   opens the editor on a plain click on existing text. After release, drag the
   frame from empty space inside the selection in select mode, or from the
   dimmed area outside it with any tool, or drag any of its eight handles to
-  resize it; annotations stay fixed to the screenshot. **Download** saves the
+  resize it; annotations stay fixed to the screenshot. The **Move selection**
+  tool in the toolbar does nothing but drag the selection frame — wherever you
+  press, even on an annotation, the frame moves and annotations stay fixed.
+  **Download** saves the
   image locally; **✓** copies the flattened annotated PNG to the clipboard and
   commits the screenshot to this browser session in one action. **Pin to page**
   instead saves the screenshot to MCP without copying and leaves a draggable

@@ -480,7 +480,7 @@ export function hitTestElementCallout(
 // --- Annotations ------------------------------------------------------------
 
 type AnnotationKind = 'text' | 'arrow' | 'rect' | 'ellipse' | 'pen'
-export type AnnotationTool = 'select' | AnnotationKind
+export type AnnotationTool = 'select' | 'move' | AnnotationKind
 
 /** Annotation colors are content colors painted into the screenshot, independent of the UI theme. */
 export type AnnotationColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'black' | 'white'
@@ -1015,8 +1015,13 @@ export function annotationReducer(
     }
     case 'select':
       return state.selectedId === action.id ? state : { ...state, selectedId: action.id }
-    case 'setTool':
-      return state.tool === action.tool ? state : { ...state, tool: action.tool }
+    case 'setTool': {
+      // The move tool only moves the crop frame, so an annotation selection
+      // would give keyboard nudge/delete a target that the tool cannot use.
+      const selectedId = action.tool === 'move' ? null : state.selectedId
+      if (state.tool === action.tool && state.selectedId === selectedId) return state
+      return { ...state, tool: action.tool, selectedId }
+    }
     case 'toggleBoxes':
       return { ...state, boxesShown: !state.boxesShown }
     case 'rebase': {

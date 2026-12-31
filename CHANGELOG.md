@@ -16,6 +16,15 @@ thread. An instance whose `chrome.runtime.id` is gone now retires itself —
 disconnecting its observers and listeners and removing its host — so the
 page keeps running and the fresh crosshair works without a refresh.
 
+### Added — Move selection tool in the screenshot toolbar
+
+The screenshot editor toolbar now has a **Move selection** button. While it is
+active, dragging anywhere on the canvas — inside the selection, over an
+annotation, or in the dimmed area — only moves the crop frame; annotations are
+not moved, selected or created, and stay fixed to the screenshot. The eight
+resize handles keep working, and clicking the active button again returns to
+the select tool.
+
 ### Fixed — Rectangles and ellipses are outline-only
 
 Rectangle and ellipse annotations no longer paint a translucent tint inside

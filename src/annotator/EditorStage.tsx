@@ -335,7 +335,7 @@ export function EditorStage({
   ])
 
   // --- Toolbar / badge placement --------------------------------------------
-  const styleToolActive = state.tool !== 'select'
+  const styleToolActive = state.tool !== 'select' && state.tool !== 'move'
   const fallbackToolbarSize = useMemo<Size>(
     () => ({
       width: FALLBACK_TOOLBAR_WIDTH,
@@ -705,6 +705,12 @@ export function EditorStage({
       commitEditing()
       return
     }
+    if (state.tool === 'move') {
+      // The move tool exists to reposition the crop frame only: it ignores
+      // annotations and the dimmed backdrop and never draws or selects.
+      beginCropDrag(event, 'move', null)
+      return
+    }
     const { point, inside } = cropPointFromEvent(event)
     const measure = getMeasurer()
     if (!inside) {
@@ -891,11 +897,14 @@ export function EditorStage({
     // The text tool focuses its inline field during pointerdown; preventing the
     // mousedown default keeps the canvas from stealing that focus. Selection and
     // drawing also suppress native text selection / focus jumps.
-    if (phase === 'select' || state.tool === 'text' || editing) event.preventDefault()
+    if (phase === 'select' || state.tool === 'text' || state.tool === 'move' || editing) {
+      event.preventDefault()
+    }
   }
 
   const handleDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>): void => {
     if (phase !== 'annotate' || editingDisabled || editing) return
+    if (state.tool === 'move') return
     const { point, inside } = cropPointFromEvent(event)
     if (!inside) return
     const measure = getMeasurer()
@@ -998,11 +1007,13 @@ export function EditorStage({
   const cursorClass =
     phase === 'select'
       ? 'cursor-crosshair'
-      : state.tool === 'select'
-        ? 'cursor-default'
-        : state.tool === 'text'
-          ? 'cursor-text'
-          : 'cursor-crosshair'
+      : state.tool === 'move'
+        ? 'cursor-move'
+        : state.tool === 'select'
+          ? 'cursor-default'
+          : state.tool === 'text'
+            ? 'cursor-text'
+            : 'cursor-crosshair'
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-bg font-sans text-ink select-none">

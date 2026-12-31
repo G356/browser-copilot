@@ -1420,6 +1420,7 @@ export interface Messages {
   annotatorToolRect: string
   annotatorToolEllipse: string
   annotatorToolPen: string
+  annotatorToolMove: string
   annotatorUndo: string
   annotatorPin: string
   annotatorPinning: string
@@ -3253,6 +3254,7 @@ const en: Messages = {
   annotatorToolRect: 'Rectangle',
   annotatorToolEllipse: 'Ellipse',
   annotatorToolPen: 'Pen',
+  annotatorToolMove: 'Move selection',
   annotatorUndo: 'Undo',
   annotatorPin: 'Pin to page',
   annotatorPinning: 'Pinning…',
@@ -5027,6 +5029,7 @@ const zhCN: Messages = {
   annotatorToolRect: '矩形',
   annotatorToolEllipse: '椭圆',
   annotatorToolPen: '画笔',
+  annotatorToolMove: '移动选区',
   annotatorUndo: '撤销',
   annotatorPin: '固定到页面',
   annotatorPinning: '固定中…',

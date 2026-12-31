@@ -1619,6 +1619,41 @@ describe('crop frame move and resize', () => {
     expect(lastSave(harness).screenshot.crop).toEqual({ x: 130, y: 120, width: 200, height: 150 })
   })
 
+  it('moves only the crop frame with the move tool, even when dragging over an annotation', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 120, y: 120 }, { x: 200, y: 170 })
+
+    // Switching to the move tool drops any annotation selection and shows no style bar.
+    await clickTool(harness, t.annotatorToolMove)
+    expect(buttonByLabel(harness.container, t.annotatorToolMove).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+
+    // Drag starting on the rectangle: the frame moves (+20,+20) while the
+    // annotation stays fixed to image (120,120)-(200,170) → crop-relative (0,0)-(80,50).
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 160, y: 140 }, { x: 180, y: 160 })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 0 && rect[1] === 0 && rect[2] === 80 && rect[3] === 50,
+      ),
+    ).toBe(true)
+    expect(harness.container.textContent).toContain('200 × 150')
+
+    // Clicking the active move button again returns to the select tool.
+    await clickTool(harness, t.annotatorToolMove)
+    expect(buttonByLabel(harness.container, t.annotatorToolMove).getAttribute('aria-pressed')).toBe(
+      'false',
+    )
+
+    await confirmClick(harness)
+    const save = lastSave(harness)
+    expect(save.screenshot.crop).toEqual({ x: 120, y: 120, width: 200, height: 150 })
+  })
+
   it('resizes from a handle even while a drawing tool is active and enforces the 32px minimum', async () => {
     const harness = await mount()
     await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })

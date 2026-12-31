@@ -18,6 +18,7 @@ import {
   Eye,
   EyeOff,
   LoaderCircle,
+  Move,
   Pencil,
   Pin,
   Square,
@@ -49,7 +50,7 @@ import {
   TOOLTIP,
 } from './ui'
 
-export type DrawingTool = 'rect' | 'ellipse' | 'arrow' | 'pen' | 'text'
+export type DrawingTool = 'move' | 'rect' | 'ellipse' | 'arrow' | 'pen' | 'text'
 
 export interface ToolbarProps {
   t: Messages
@@ -173,6 +174,11 @@ export function Toolbar({
   const isShapeTool = tool === 'rect' || tool === 'ellipse' || tool === 'arrow' || tool === 'pen'
   const isStyleTool = isShapeTool || tool === 'text'
   const tools: { tool: DrawingTool; icon: ReactNode; label: string }[] = [
+    {
+      tool: 'move',
+      icon: <Move className="h-4 w-4" aria-hidden="true" />,
+      label: t.annotatorToolMove,
+    },
     {
       tool: 'rect',
       icon: <Square className="h-4 w-4" aria-hidden="true" />,
