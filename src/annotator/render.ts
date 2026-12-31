@@ -393,10 +393,6 @@ function drawRectAnnotation(
   const paint = shapePaint(annotation.style)
   ctx.save()
   ctx.lineJoin = 'round'
-  ctx.fillStyle = paint.color
-  ctx.globalAlpha = 0.14
-  ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
-  ctx.globalAlpha = 1
   ctx.strokeStyle = paint.color
   ctx.lineWidth = paint.width
   ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
@@ -425,10 +421,6 @@ function drawEllipseAnnotation(
   ctx.lineJoin = 'round'
   ctx.beginPath()
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-  ctx.fillStyle = paint.color
-  ctx.globalAlpha = 0.14
-  ctx.fill()
-  ctx.globalAlpha = 1
   ctx.strokeStyle = paint.color
   ctx.lineWidth = paint.width
   ctx.stroke()

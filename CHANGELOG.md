@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed — Rectangles and ellipses are outline-only
+
+Rectangle and ellipse annotations no longer paint a translucent tint inside
+their bounds: they are drawn as plain coloured outlines, so the screenshot
+underneath is not shaded inside the shape.
+
 ### Fixed — Pinned screenshot keeps its natural pixel size
 
 The pinned screenshot preview no longer applies a viewport width/height cap or

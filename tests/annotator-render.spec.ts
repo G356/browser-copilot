@@ -144,7 +144,7 @@ describe('annotation rendering styles', () => {
     }
     const result = render([ellipse])
     expect(result.ellipses[0]).toEqual([40, 40, 30, 20, 0, 0, Math.PI * 2])
-    expect(result.fills).toContainEqual({ kind: 'fill', fillStyle: RED, globalAlpha: 0.14 })
+    expect(result.fills).toEqual([])
     expect(result.strokes).toEqual([{ kind: 'stroke', strokeStyle: RED, lineWidth: 4 }])
   })
 
@@ -170,7 +170,9 @@ describe('annotation rendering styles', () => {
     const styled = render([rect, arrow])
     expect(styled.strokes).toContainEqual({ kind: 'strokeRect', strokeStyle: BLUE, lineWidth: 7 })
     expect(styled.strokes).toContainEqual({ kind: 'stroke', strokeStyle: '#22c55e', lineWidth: 2 })
-    expect(styled.fills).toContainEqual({ kind: 'fillRect', fillStyle: BLUE, globalAlpha: 0.14 })
+    // Outline only: no translucent fill inside the rectangle.
+    expect(styled.fills.some((fill) => fill.globalAlpha < 1)).toBe(false)
+    expect(styled.fills.some((fill) => fill.kind === 'fillRect')).toBe(false)
     // No white outline underlay around strokes or arrow heads.
     expect(styled.strokes.some((stroke) => stroke.strokeStyle === '#ffffff')).toBe(false)
     expect(styled.fills.some((fill) => fill.fillStyle === '#ffffff')).toBe(false)
