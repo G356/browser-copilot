@@ -82,6 +82,43 @@ const ownerScope = globalThis as { __bcPickerLauncherInstance?: object }
 ownerScope.__bcPickerLauncherInstance = INSTANCE
 const isActiveInstance = (): boolean => ownerScope.__bcPickerLauncherInstance === INSTANCE
 
+/**
+ * Whether this isolated world still belongs to the live extension. After a
+ * reload the old world keeps its observers and window listeners running while
+ * `chrome.runtime.id` turns undefined. Left alone, its MutationObserver and
+ * the fresh instance's observer each drop the other's host and remount their
+ * own, ping-ponging forever and freezing the page's main thread.
+ */
+function isExtensionAlive(): boolean {
+  try {
+    return (
+      typeof chrome !== 'undefined' &&
+      typeof chrome.runtime?.id === 'string' &&
+      chrome.runtime.id.length > 0
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Set once this world's extension context is gone; every callback then bails. */
+let retired = false
+
+let pickerHostObserver: MutationObserver | null = null
+let domObserver: MutationObserver | null = null
+let uninstallPressGuard: (() => void) | null = null
+let uninstallResizeListener: (() => void) | null = null
+
+/** True while this instance may still touch the page; retires it on the first dead check. */
+function stillAlive(): boolean {
+  if (retired) return false
+  if (!isExtensionAlive()) {
+    retire()
+    return false
+  }
+  return true
+}
+
 let ownedHost: HTMLElement | null = null
 let ownedButton: HTMLButtonElement | null = null
 /** Focus to restore once the picker overlay has mounted (it mounts asynchronously). */
@@ -226,13 +263,15 @@ async function captureScreenshotFromPage(): Promise<void> {
 // The picker host is added/removed directly under <html>. Watching that one
 // boundary keeps the page-level controls hidden while any picker session is
 // open, including pickers started by the workflow editor rather than this launcher.
-new MutationObserver(() => {
+pickerHostObserver = new MutationObserver(() => {
+  if (!stillAlive()) return
   const open = document.getElementById(PICKER_HOST_ID) !== null
   if (open !== pickerOpen) {
     pickerOpen = open
     renderPageControls()
   }
-}).observe(document.documentElement, { childList: true })
+})
+pickerHostObserver.observe(document.documentElement, { childList: true })
 
 function copyFormatOf(value: unknown): CopyFormat {
   return value === 'selector' || value === 'text' ? value : 'html'
@@ -449,6 +488,7 @@ function createHost(): HTMLElement {
  */
 function installPressGuard(): void {
   const guard = (event: PointerEvent | MouseEvent): void => {
+    if (!stillAlive()) return
     const host = ownedHost
     const button = ownedButton
     if (!host || !button || !event.composedPath().includes(host)) return
@@ -473,19 +513,21 @@ function installPressGuard(): void {
       /* capture is best-effort */
     }
   }
+  const swallowMouseUp = (event: MouseEvent): void => {
+    if (ownedHost && event.composedPath().includes(ownedHost)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+  }
   window.addEventListener('pointerdown', guard, true)
   // Compatibility mouse events must not leak to the page either.
   window.addEventListener('mousedown', guard, true)
-  window.addEventListener(
-    'mouseup',
-    (event) => {
-      if (ownedHost && event.composedPath().includes(ownedHost)) {
-        event.preventDefault()
-        event.stopImmediatePropagation()
-      }
-    },
-    true,
-  )
+  window.addEventListener('mouseup', swallowMouseUp, true)
+  uninstallPressGuard = () => {
+    window.removeEventListener('pointerdown', guard, true)
+    window.removeEventListener('mousedown', guard, true)
+    window.removeEventListener('mouseup', swallowMouseUp, true)
+  }
 }
 
 /** Focus the page's control again once the overlay really exists. */
@@ -514,7 +556,7 @@ function dropStaleHosts(): void {
  * the icon exists" true).
  */
 function mount(): void {
-  if (!isActiveInstance()) return
+  if (!stillAlive() || !isActiveInstance()) return
   dropStaleHosts()
   if (!ownedHost || !ownedHost.isConnected) ownedHost = createHost()
   if (ownedHost.parentElement !== document.documentElement) {
@@ -526,23 +568,56 @@ function mount(): void {
 }
 
 function unmount(): void {
-  if (!isActiveInstance()) return
+  if (!stillAlive() || !isActiveInstance()) return
   dropStaleHosts()
   ownedHost?.remove()
   ownedHost = null
   hoverActions.hide()
 }
 
+/**
+ * Stop this instance for good once its extension context is gone. A reloaded
+ * extension injects a fresh launcher into the same page while this world's
+ * observers and window listeners keep running; left alive, each instance's
+ * `dropStaleHosts()` removes the other's host and the observers remount it in
+ * a tight loop, freezing the page's main thread.
+ */
+function retire(): void {
+  if (retired) return
+  retired = true
+  pickerHostObserver?.disconnect()
+  pickerHostObserver = null
+  domObserver?.disconnect()
+  domObserver = null
+  uninstallPressGuard?.()
+  uninstallPressGuard = null
+  uninstallResizeListener?.()
+  uninstallResizeListener = null
+  hoverActions.destroy()
+  pinnedLayer.destroy()
+  ownedHost?.remove()
+  ownedHost = null
+  ownedButton = null
+  if (ownerScope.__bcPickerLauncherInstance === INSTANCE) {
+    delete ownerScope.__bcPickerLauncherInstance
+  }
+}
+
 // The plugin window mounts and unmounts as the panel minimizes and expands.
 // Re-apply the position so the crosshair steps aside when the icon appears.
-new MutationObserver(() => {
+domObserver = new MutationObserver(() => {
+  if (!stillAlive()) return
   if (enabled) mount()
-}).observe(document.documentElement, { childList: true })
+})
+domObserver.observe(document.documentElement, { childList: true })
 
-window.addEventListener('resize', () => {
+const onResize = (): void => {
+  if (!stillAlive()) return
   if (enabled) applyPosition()
   hoverActions.hide()
-})
+}
+window.addEventListener('resize', onResize)
+uninstallResizeListener = () => window.removeEventListener('resize', onResize)
 
 installPressGuard()
 
@@ -550,6 +625,7 @@ installPressGuard()
 void chrome.runtime
   .sendMessage({ type: 'elementPicker.status' } satisfies ElementPickerLauncherMessage)
   .then((response: unknown) => {
+    if (!stillAlive()) return
     const status = response as ElementPickerStatusResponse | undefined
     locale = status?.locale === 'zh' ? 'zh' : 'en'
     copyFormat = copyFormatOf(status?.format)
@@ -566,7 +642,7 @@ void chrome.runtime
 
 chrome.runtime.onMessage.addListener(
   (message: unknown, _sender, sendResponse: (response?: unknown) => void) => {
-    if (!isActiveInstance()) return
+    if (!stillAlive() || !isActiveInstance()) return
     const msg = message as Partial<ElementPickerTabControl> | undefined
     if (!msg || typeof msg.type !== 'string') return
     if (msg.type === 'elementPicker.set') {

@@ -175,6 +175,7 @@ beforeEach(async () => {
   })
   ;(globalThis as unknown as { chrome: unknown }).chrome = {
     runtime: {
+      id: 'test-extension',
       sendMessage,
       onMessage: {
         addListener: vi.fn(
@@ -290,6 +291,28 @@ describe('element-picker launcher', () => {
     expect(document.getElementById('bc-annotator-overlay')).toBeNull()
     expect(document.documentElement.style.overflow).toBe('')
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('retires an instance whose extension context died instead of fighting the fresh one', async () => {
+    // A reloaded extension injects a fresh launcher while the old world keeps
+    // its MutationObserver running with `chrome.runtime.id` gone. Left alive,
+    // the two drop and remount each other's host forever (the page hangs).
+    const staleHost = document.getElementById(HOST_ID) as HTMLElement
+    const runtime = (globalThis as unknown as { chrome: { runtime: { id?: string } } }).chrome
+      .runtime
+    runtime.id = undefined
+    // A fresh world starts and removes the old host, which wakes the old
+    // observer. It must retire instead of remounting its own host.
+    document.documentElement.appendChild(document.createElement('div'))
+    await tick(20)
+    expect(staleHost.isConnected).toBe(false)
+    expect(document.getElementById(HOST_ID)).toBeNull()
+
+    // Bringing the context back must NOT resurrect the retired instance.
+    runtime.id = 'test-extension'
+    document.documentElement.appendChild(document.createElement('div'))
+    await tick(20)
+    expect(document.getElementById(HOST_ID)).toBeNull()
   })
 
   it('opens the copy picker with the selectOnly setting from the worker status', async () => {

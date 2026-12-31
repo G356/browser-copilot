@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed — Reloading the extension no longer freezes open pages
+
+After reloading the extension, the previous content script's picker launcher
+kept running in its old isolated world while a fresh launcher was injected
+into the same tab. The two instances repeatedly removed and remounted each
+other's crosshair host, spinning in a tight loop and locking the page's main
+thread. An instance whose `chrome.runtime.id` is gone now retires itself —
+disconnecting its observers and listeners and removing its host — so the
+page keeps running and the fresh crosshair works without a refresh.
+
 ### Fixed — Rectangles and ellipses are outline-only
 
 Rectangle and ellipse annotations no longer paint a translucent tint inside

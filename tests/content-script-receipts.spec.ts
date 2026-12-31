@@ -21,6 +21,7 @@ const listeners: Listener[] = []
 beforeAll(async () => {
   ;(globalThis as unknown as { chrome: unknown }).chrome = {
     runtime: {
+      id: 'test-extension',
       sendMessage: () => Promise.resolve(undefined),
       onMessage: { addListener: (fn: Listener) => listeners.push(fn) },
       getURL: (path: string) => `chrome-extension://test/${path}`,

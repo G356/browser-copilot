@@ -24,6 +24,7 @@ const sent: unknown[] = []
 beforeAll(async () => {
   ;(globalThis as unknown as { chrome: unknown }).chrome = {
     runtime: {
+      id: 'test-extension',
       sendMessage: (message: unknown) => {
         sent.push(message)
         return Promise.resolve(undefined)
