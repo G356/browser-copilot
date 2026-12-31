@@ -1650,6 +1650,48 @@ describe('crop frame move and resize', () => {
     expect(save.screenshot.crop).toEqual({ x: 120, y: 120, width: 200, height: 150 })
   })
 
+  it('shows the move cursor over existing annotations and drags them from the border', async () => {
+    const harness = await mount()
+    await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
+    const canvas = mainCanvas(harness.container)
+    // Rectangle at crop-relative (20,20)-(100,70), drawn in image coordinates.
+    await clickTool(harness, t.annotatorToolRect)
+    await dragOn(canvas, { x: 120, y: 120 }, { x: 200, y: 170 })
+    await clickTool(harness, t.annotatorToolRect) // back to select
+
+    // Hovering the rectangle's border shows the move cursor.
+    await act(async () => {
+      firePointer(canvas, 'pointermove', 120, 140)
+    })
+    expect(canvas.className).toContain('cursor-move')
+
+    // Empty space away from annotations keeps the default cursor.
+    await act(async () => {
+      firePointer(canvas, 'pointermove', 260, 220)
+    })
+    expect(canvas.className).not.toContain('cursor-move')
+
+    // Pressing on the border and dragging moves the rectangle (+20,+20).
+    fakeCanvas.rects.length = 0
+    await dragOn(canvas, { x: 120, y: 140 }, { x: 140, y: 160 })
+    expect(
+      fakeCanvas.rects.some(
+        (rect) => rect[0] === 40 && rect[1] === 40 && rect[2] === 80 && rect[3] === 50,
+      ),
+    ).toBe(true)
+
+    // Text is also a movable target: hovering it shows the move cursor.
+    await clickTool(harness, t.annotatorToolText)
+    await clickCanvas(canvas, 250, 210)
+    const editor = inlineTextEditor(harness.container)!
+    await typeInto(editor, 'Note')
+    await pressKey(editor, 'Enter')
+    await act(async () => {
+      firePointer(canvas, 'pointermove', 185, 205)
+    })
+    expect(canvas.className).toContain('cursor-move')
+  })
+
   it('resizes from a handle even while a drawing tool is active and enforces the 32px minimum', async () => {
     const harness = await mount()
     await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })

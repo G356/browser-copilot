@@ -238,6 +238,7 @@ export function EditorStage({
   const [liveRect, setLiveRect] = useState<PickedBounds | null>(null)
   const [shapeStyle, setShapeStyle] = useState<ShapeStyle>(() => ({ ...DEFAULT_SHAPE_STYLE }))
   const [textColor, setTextColor] = useState<AnnotationColor>(DEFAULT_TEXT_STYLE.color)
+  const [isHoveringAnnotation, setIsHoveringAnnotation] = useState(false)
   const [viewport, setViewport] = useState<Size>(() => ({
     width: typeof window === 'undefined' ? 1280 : window.innerWidth,
     height: typeof window === 'undefined' ? 800 : window.innerHeight,
@@ -792,7 +793,25 @@ export function EditorStage({
       return
     }
     const drag = dragRef.current
-    if (!drag) return
+    if (!drag) {
+      // Hovering an annotation that a press would start dragging shows the
+      // move cursor, using the same hit test the press uses.
+      const { point, inside } = cropPointFromEvent(event)
+      let isOverAnnotation = false
+      if (inside && !editingDisabled && !editing && state.tool !== 'move') {
+        const hitTolerance = Math.max(8, HIT_SLOP_PX / fit.scale)
+        isOverAnnotation =
+          hitTestAnnotation(state.annotations, point, {
+            canvas: canvasSize,
+            measure: getMeasurer(),
+            tolerance: hitTolerance,
+          }) !== null
+      }
+      setIsHoveringAnnotation((previous) =>
+        previous === isOverAnnotation ? previous : isOverAnnotation,
+      )
+      return
+    }
     if (drag.kind === 'move') {
       if (
         !drag.moved &&
@@ -888,6 +907,10 @@ export function EditorStage({
     setLiveRect(null)
     setDraftShape(null)
     setMovePreview(null)
+  }
+
+  const handlePointerLeave = (): void => {
+    setIsHoveringAnnotation(false)
   }
 
   const handleMouseDown = (event: ReactMouseEvent<HTMLCanvasElement>): void => {
@@ -1003,7 +1026,7 @@ export function EditorStage({
   const cursorClass =
     phase === 'select'
       ? 'cursor-crosshair'
-      : state.tool === 'move'
+      : state.tool === 'move' || isHoveringAnnotation
         ? 'cursor-move'
         : state.tool === 'select'
           ? 'cursor-default'
@@ -1023,6 +1046,7 @@ export function EditorStage({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onPointerLeave={handlePointerLeave}
         onMouseDown={handleMouseDown}
         onDoubleClick={handleDoubleClick}
         className={`absolute z-0 block touch-none ${cursorClass}`}

@@ -16,6 +16,18 @@ thread. An instance whose `chrome.runtime.id` is gone now retires itself —
 disconnecting its observers and listeners and removing its host — so the
 page keeps running and the fresh crosshair works without a refresh.
 
+### Changed — Move cursor over existing annotations
+
+Hovering an existing annotation (rectangle, ellipse, arrow, pen stroke or text)
+whose press would start a drag now switches the canvas cursor to the move
+cursor; leaving the annotation restores the tool cursor.
+
+### Changed — Move cursor over existing annotations
+
+Hovering an existing annotation (rectangle, ellipse, arrow, pen stroke or text)
+whose press would start a drag now switches the canvas cursor to the move
+cursor; leaving the annotation restores the tool cursor.
+
 ### Removed — Show/hide selected-element boxes toolbar button
 
 The screenshot editor toolbar no longer has the eye button that toggled the
