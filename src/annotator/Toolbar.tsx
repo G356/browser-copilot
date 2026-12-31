@@ -15,8 +15,6 @@ import {
   Check,
   Circle,
   Download,
-  Eye,
-  EyeOff,
   LoaderCircle,
   Move,
   Pencil,
@@ -59,8 +57,6 @@ export interface ToolbarProps {
   onSelectTool: (tool: DrawingTool) => void
   canUndo: boolean
   onUndo: () => void
-  boxesShown: boolean
-  onToggleBoxes: () => void
   shapeStyle: ShapeStyle
   onShapeStyleChange: (style: ShapeStyle) => void
   textColor: AnnotationColor
@@ -155,8 +151,6 @@ export function Toolbar({
   onSelectTool,
   canUndo,
   onUndo,
-  boxesShown,
-  onToggleBoxes,
   shapeStyle,
   onShapeStyleChange,
   textColor,
@@ -205,7 +199,6 @@ export function Toolbar({
       label: t.annotatorToolText,
     },
   ]
-  const boxesLabel = boxesShown ? t.annotatorHideBoxes : t.annotatorShowBoxes
   const cancelLabel = saved ? t.annotatorClose : t.annotatorCancel
   const confirmLabel = confirming ? t.annotatorSaving : t.annotatorConfirm
   const pinLabel = pinning ? t.annotatorPinning : t.annotatorPin
@@ -230,20 +223,6 @@ export function Toolbar({
         })}
         <IconButton label={t.annotatorUndo} disabled={editingDisabled || !canUndo} onClick={onUndo}>
           <Undo2 className="h-4 w-4" aria-hidden="true" />
-        </IconButton>
-        <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
-        <IconButton
-          label={boxesLabel}
-          pressed={boxesShown}
-          active={boxesShown}
-          disabled={editingDisabled}
-          onClick={onToggleBoxes}
-        >
-          {boxesShown ? (
-            <Eye className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <EyeOff className="h-4 w-4" aria-hidden="true" />
-          )}
         </IconButton>
         <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />
         <IconButton label={pinLabel} disabled={editingDisabled} onClick={onPin}>

@@ -914,7 +914,7 @@ describe('annotation history', () => {
     expect(state.annotations.map((entry) => entry.id)).toEqual(['a', 'b'])
   })
 
-  it('tracks tool, boxes toggle and dirty state', () => {
+  it('tracks tool and dirty state', () => {
     let state = baseState()
     expect(state.tool).toBe('select')
     expect(state.boxesShown).toBe(true)
@@ -922,11 +922,6 @@ describe('annotation history', () => {
     state = annotationReducer(state, { type: 'setTool', tool: 'pen' })
     expect(state.tool).toBe('pen')
     expect(annotationReducer(state, { type: 'setTool', tool: 'pen' })).toBe(state)
-    state = annotationReducer(state, { type: 'toggleBoxes' })
-    expect(state.boxesShown).toBe(false)
-    expect(hasAnnotationEdits(state)).toBe(true)
-    state = annotationReducer(state, { type: 'toggleBoxes' })
-    expect(hasAnnotationEdits(state)).toBe(false)
     state = annotationReducer(state, { type: 'add', annotation: rect('a') })
     expect(hasAnnotationEdits(state)).toBe(true)
   })

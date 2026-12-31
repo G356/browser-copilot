@@ -693,13 +693,15 @@ describe('selection to annotation flow', () => {
       t.annotatorToolPen,
       t.annotatorToolText,
       t.annotatorUndo,
-      t.annotatorHideBoxes,
       t.annotatorDownload,
       t.annotatorCancel,
       t.annotatorConfirm,
     ]) {
       expect(buttonByLabel(harness.container, label)).toBeTruthy()
     }
+    // The show/hide element-boxes toggle was removed from the toolbar.
+    expect(harness.container.querySelector('button[aria-label*="element box" i]')).toBeNull()
+    expect(harness.container.querySelector('button[aria-label*="元素框"]')).toBeNull()
   })
 
   it('treats a click without dragging as selecting the full page', async () => {
@@ -1031,18 +1033,12 @@ describe('element boxes and callouts', () => {
     expect(lastSave(harness).elements[1]?.annotation).toBe('')
   })
 
-  it('toggles element boxes and still records intersecting labels in the payload', async () => {
+  it('always draws element boxes and records intersecting labels in the payload', async () => {
     const harness = await mount()
     await selectArea(harness, { x: 100, y: 100 }, { x: 300, y: 250 })
-    await click(buttonByLabel(harness.container, t.annotatorHideBoxes))
-    expect(
-      buttonByLabel(harness.container, t.annotatorShowBoxes).getAttribute('aria-pressed'),
-    ).toBe('false')
-    await click(buttonByLabel(harness.container, t.annotatorShowBoxes))
-    await click(buttonByLabel(harness.container, t.annotatorHideBoxes))
     await confirmClick(harness)
     const save = lastSave(harness)
-    expect(save.screenshot.boxesShown).toBe(false)
+    expect(save.screenshot.boxesShown).toBe(true)
     expect(save.screenshot.visibleLabels).toEqual([1])
     expect(save.screenshot.crop).toEqual({ x: 100, y: 100, width: 200, height: 150 })
     expect(save.screenshot.width).toBe(200)

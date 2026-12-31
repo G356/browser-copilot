@@ -497,10 +497,6 @@ export function EditorStage({
     if (!editingDisabled) dispatch({ type: 'undo' })
   }, [editingDisabled, dispatch])
 
-  const handleToggleBoxes = useCallback((): void => {
-    if (!editingDisabled) dispatch({ type: 'toggleBoxes' })
-  }, [editingDisabled, dispatch])
-
   // --- Keyboard --------------------------------------------------------------
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -752,9 +748,10 @@ export function EditorStage({
       return
     }
     if (state.tool === 'text') {
-      const callout = state.boxesShown
-        ? hitTestElementCallout(buildElementCallouts(overlays, canvasSize, measure), point)
-        : null
+      const callout = hitTestElementCallout(
+        buildElementCallouts(overlays, canvasSize, measure),
+        point,
+      )
       if (callout) {
         beginEditingElementCallout(callout)
         return
@@ -913,7 +910,6 @@ export function EditorStage({
       beginEditingText(hit)
       return
     }
-    if (!state.boxesShown) return
     const callout = hitTestElementCallout(
       buildElementCallouts(overlays, canvasSize, measure),
       point,
@@ -1080,8 +1076,6 @@ export function EditorStage({
             onSelectTool={handleSelectTool}
             canUndo={state.past.length > 0}
             onUndo={handleUndo}
-            boxesShown={state.boxesShown}
-            onToggleBoxes={handleToggleBoxes}
             shapeStyle={shapeStyle}
             onShapeStyleChange={setShapeStyle}
             textColor={textColor}

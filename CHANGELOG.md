@@ -16,6 +16,20 @@ thread. An instance whose `chrome.runtime.id` is gone now retires itself —
 disconnecting its observers and listeners and removing its host — so the
 page keeps running and the fresh crosshair works without a refresh.
 
+### Removed — Show/hide selected-element boxes toolbar button
+
+The screenshot editor toolbar no longer has the eye button that toggled the
+selected-element boxes; boxes are always drawn in the annotation view and
+saved screenshot, and the `annotatorShowBoxes`/`annotatorHideBoxes` copy was
+removed.
+
+### Removed — Show/hide selected-element boxes toolbar button
+
+The screenshot editor toolbar no longer has the eye button that toggled the
+selected-element boxes; boxes are always drawn in the annotation view and
+saved screenshot, and the `annotatorShowBoxes`/`annotatorHideBoxes` copy was
+removed.
+
 ### Added — Move selection tool in the screenshot toolbar
 
 The screenshot editor toolbar now has a **Move selection** button. While it is

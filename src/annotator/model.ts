@@ -966,7 +966,6 @@ export type AnnotationAction =
   | { type: 'delete'; id: string }
   | { type: 'select'; id: string | null }
   | { type: 'setTool'; tool: AnnotationTool }
-  | { type: 'toggleBoxes' }
   | { type: 'rebase'; dx: number; dy: number }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -1022,8 +1021,6 @@ export function annotationReducer(
       if (state.tool === action.tool && state.selectedId === selectedId) return state
       return { ...state, tool: action.tool, selectedId }
     }
-    case 'toggleBoxes':
-      return { ...state, boxesShown: !state.boxesShown }
     case 'rebase': {
       if (action.dx === 0 && action.dy === 0) return state
       const rebase = (list: EditorAnnotation[]): EditorAnnotation[] =>
@@ -1066,7 +1063,7 @@ export function annotationReducer(
 
 /** True once anything that would change the saved screenshot has been edited. */
 export function hasAnnotationEdits(state: AnnotationState): boolean {
-  return state.annotations.length > 0 || !state.boxesShown
+  return state.annotations.length > 0
 }
 
 // --- Save payload -----------------------------------------------------------

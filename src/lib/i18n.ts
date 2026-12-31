@@ -1424,8 +1424,6 @@ export interface Messages {
   annotatorUndo: string
   annotatorPin: string
   annotatorPinning: string
-  annotatorShowBoxes: string
-  annotatorHideBoxes: string
   annotatorCanvasLabel: string
   annotatorTextInputPlaceholder: string
   annotatorTextInputHint: string
@@ -3258,8 +3256,6 @@ const en: Messages = {
   annotatorUndo: 'Undo',
   annotatorPin: 'Pin to page',
   annotatorPinning: 'Pinning…',
-  annotatorShowBoxes: 'Show selected-element boxes',
-  annotatorHideBoxes: 'Hide selected-element boxes',
   annotatorCanvasLabel: 'Screenshot selection and annotation canvas',
   annotatorTextInputPlaceholder: 'Write an annotation…',
   annotatorTextInputHint: 'Enter saves · Shift+Enter adds a line break · Esc cancels',
@@ -5033,8 +5029,6 @@ const zhCN: Messages = {
   annotatorUndo: '撤销',
   annotatorPin: '固定到页面',
   annotatorPinning: '固定中…',
-  annotatorShowBoxes: '显示选中元素框',
-  annotatorHideBoxes: '隐藏选中元素框',
   annotatorCanvasLabel: '截图框选与标注画布',
   annotatorTextInputPlaceholder: '写下批注…',
   annotatorTextInputHint: 'Enter 保存 · Shift+Enter 换行 · Esc 取消',
