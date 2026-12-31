@@ -699,9 +699,46 @@ export function hitTestAnnotation(
       continue
     }
     const bounds = annotationBounds(annotation, options.canvas, options.measure)
+    if (annotation.kind === 'rect') {
+      if (distanceToRectOutline(point, bounds) <= tolerance) return annotation
+      continue
+    }
+    if (annotation.kind === 'ellipse') {
+      if (distanceToEllipseOutline(point, bounds) <= tolerance) return annotation
+      continue
+    }
     if (pointInBounds(point, expandBounds(bounds, tolerance))) return annotation
   }
   return null
+}
+
+/** Distance from a point to a rectangle's border; zero on the border itself. */
+function distanceToRectOutline(point: Point, bounds: PickedBounds): number {
+  const outsideX = Math.max(bounds.x - point.x, 0, point.x - (bounds.x + bounds.width))
+  const outsideY = Math.max(bounds.y - point.y, 0, point.y - (bounds.y + bounds.height))
+  if (outsideX > 0 || outsideY > 0) return Math.hypot(outsideX, outsideY)
+  return Math.min(
+    point.x - bounds.x,
+    bounds.x + bounds.width - point.x,
+    point.y - bounds.y,
+    bounds.y + bounds.height - point.y,
+  )
+}
+
+/** First-order distance from a point to an ellipse's outline; zero on the outline. */
+function distanceToEllipseOutline(point: Point, bounds: PickedBounds): number {
+  const rx = bounds.width / 2
+  const ry = bounds.height / 2
+  const cx = bounds.x + rx
+  const cy = bounds.y + ry
+  if (rx <= 0 || ry <= 0) return Math.hypot(point.x - cx, point.y - cy)
+  const nx = (point.x - cx) / rx
+  const ny = (point.y - cy) / ry
+  const gradientX = (2 * nx) / rx
+  const gradientY = (2 * ny) / ry
+  const gradientLength = Math.hypot(gradientX, gradientY)
+  if (gradientLength === 0) return Math.min(rx, ry)
+  return Math.abs(nx * nx + ny * ny - 1) / gradientLength
 }
 
 export function clampTextPosition(

@@ -16,24 +16,18 @@ thread. An instance whose `chrome.runtime.id` is gone now retires itself —
 disconnecting its observers and listeners and removing its host — so the
 page keeps running and the fresh crosshair works without a refresh.
 
+### Changed — Rectangle and ellipse interiors are not draggable
+
+Only the outline of rectangle and ellipse annotations is a drag target now:
+hovering or pressing near the border moves the shape, while the hollow
+interior passes through to the crop frame (in select mode) or the active
+drawing tool, matching arrows and pen strokes.
+
 ### Changed — Move cursor over existing annotations
 
 Hovering an existing annotation (rectangle, ellipse, arrow, pen stroke or text)
 whose press would start a drag now switches the canvas cursor to the move
 cursor; leaving the annotation restores the tool cursor.
-
-### Changed — Move cursor over existing annotations
-
-Hovering an existing annotation (rectangle, ellipse, arrow, pen stroke or text)
-whose press would start a drag now switches the canvas cursor to the move
-cursor; leaving the annotation restores the tool cursor.
-
-### Removed — Show/hide selected-element boxes toolbar button
-
-The screenshot editor toolbar no longer has the eye button that toggled the
-selected-element boxes; boxes are always drawn in the annotation view and
-saved screenshot, and the `annotatorShowBoxes`/`annotatorHideBoxes` copy was
-removed.
 
 ### Removed — Show/hide selected-element boxes toolbar button
 

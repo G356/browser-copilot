@@ -1383,7 +1383,8 @@ describe('moving annotations', () => {
     await clickTool(harness, t.annotatorToolRect) // toggle off → select
 
     fakeCanvas.rects.length = 0
-    await dragOn(canvas, { x: 200, y: 150 }, { x: 250, y: 180 })
+    // Grab the left border: only the outline is draggable.
+    await dragOn(canvas, { x: 100, y: 150 }, { x: 150, y: 180 })
     expect(
       fakeCanvas.rects.some(
         (rect) => rect[0] === 150 && rect[1] === 130 && rect[2] === 200 && rect[3] === 100,
@@ -1435,7 +1436,7 @@ describe('moving annotations', () => {
     await dragOn(canvas, { x: 100, y: 100 }, { x: 300, y: 200 })
 
     fakeCanvas.rects.length = 0
-    await dragOn(canvas, { x: 200, y: 150 }, { x: 250, y: 180 })
+    await dragOn(canvas, { x: 100, y: 150 }, { x: 150, y: 180 })
     expect(
       fakeCanvas.rects.some(
         (rect) => rect[0] === 150 && rect[1] === 130 && rect[2] === 200 && rect[3] === 100,
@@ -1590,9 +1591,10 @@ describe('crop frame move and resize', () => {
       dispatchWindowKey({ key: 'Delete' })
     })
 
-    // Dragging from inside the rectangle moves the annotation only (+20,+20).
+    // Dragging the rectangle's border moves the annotation only (+20,+20);
+    // its hollow interior is not a drag target.
     fakeCanvas.rects.length = 0
-    await dragOn(canvas, { x: 160, y: 140 }, { x: 180, y: 160 })
+    await dragOn(canvas, { x: 120, y: 140 }, { x: 140, y: 160 })
     expect(
       fakeCanvas.rects.some(
         (rect) => rect[0] === 40 && rect[1] === 40 && rect[2] === 80 && rect[3] === 50,
@@ -1665,7 +1667,11 @@ describe('crop frame move and resize', () => {
     })
     expect(canvas.className).toContain('cursor-move')
 
-    // Empty space away from annotations keeps the default cursor.
+    // The hollow interior of the rectangle is not draggable, nor is empty space.
+    await act(async () => {
+      firePointer(canvas, 'pointermove', 170, 145)
+    })
+    expect(canvas.className).not.toContain('cursor-move')
     await act(async () => {
       firePointer(canvas, 'pointermove', 260, 220)
     })

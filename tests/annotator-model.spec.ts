@@ -498,9 +498,13 @@ describe('annotation creation and translation', () => {
       width: 80,
       height: 60,
     }
+    // Only the outline is draggable: a border point hits, the hollow center misses.
     expect(
-      hitTestAnnotation([ellipse], { x: 140, y: 130 }, { canvas: IMAGE, measure: charMeasure })?.id,
+      hitTestAnnotation([ellipse], { x: 140, y: 100 }, { canvas: IMAGE, measure: charMeasure })?.id,
     ).toBe('e')
+    expect(
+      hitTestAnnotation([ellipse], { x: 140, y: 130 }, { canvas: IMAGE, measure: charMeasure }),
+    ).toBeNull()
   })
 
   it('builds live draft shapes that match the final creation helpers', () => {
@@ -531,7 +535,7 @@ describe('hit testing and bounds', () => {
     const lower = rect('lower', 100, 100, 80, 60)
     const upper = rect('upper', 120, 110, 40, 30)
     expect(
-      hitTestAnnotation([lower, upper], { x: 130, y: 120 }, { canvas: IMAGE, measure: charMeasure })
+      hitTestAnnotation([lower, upper], { x: 120, y: 120 }, { canvas: IMAGE, measure: charMeasure })
         ?.id,
     ).toBe('upper')
     expect(
@@ -544,6 +548,10 @@ describe('hit testing and bounds', () => {
     ).toBe('lower')
     expect(
       hitTestAnnotation([lower], { x: 80, y: 130 }, { canvas: IMAGE, measure: charMeasure }),
+    ).toBeNull()
+    // The hollow interior of a rectangle is not a drag target.
+    expect(
+      hitTestAnnotation([lower], { x: 140, y: 130 }, { canvas: IMAGE, measure: charMeasure }),
     ).toBeNull()
   })
 
