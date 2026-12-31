@@ -4,7 +4,70 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.26] - 2026-12-31
+
+### Added — Chat tool cards show full call details
+
+Expanding a tool card in the chat now shows the formatted call arguments and the
+complete tool result — while the call is running, after it fails, after a reload
+and for older saved threads. Credential-like values (passwords, codes, tokens
+and nested plan inputs) are masked before display; the stored conversation and
+what the model sees are unchanged.
+
+### Added — Pick one of several identical texts, qualify CSS by visible text
+
+The workflow element picker's Text find-by can now target a specific
+occurrence: a "match N of M" stepper on the picked card records the index, and
+replay resolves that occurrence instead of always the first visible match; the
+pin clears when the selector is edited by hand or the dialect is switched. CSS
+selector settings gain **Include innerText**, appending a Playwright-style
+`:has-text("…")` clause (80-character cap) that the extension kernel, page
+readers and the Runner all honour. The kernel version bumps so resident old
+kernels re-inject.
+
+### Changed — Lighter idle background work
+
+Hidden side-panel tabs (workflows, tasks, history) no longer poll for run logs
+and steps until opened; parked file-store outbox writes replay in batches after
+the storage folder reconnects instead of rewriting the whole outbox per key.
+
+### Fixed — Panel chat recovers from model errors
+
+A model failure no longer ends a panel chat turn immediately. Mid-stream cuts —
+including one announced during a tool call — reconnect and resend; once the
+transport's reconnects are spent, the interactive turn keeps retrying on a
+2/5/10/20/30s backoff until the model answers or Stop is pressed, resuming a
+half-written reply. A 400/422 parameter rejection drops thinking, then
+temperature/max tokens, then tools one step at a time, and an unavailable model
+switches to the next model saved on the same provider. Context-length 400s
+still compact, and 401/402/403, unattended and sub-agent turns keep failing
+fast.
+
+### Fixed — Workflow editor assistant recovers from unreadable answers
+
+The editor assistant now reads answers the way models write them: a JSON fence
+first, otherwise a bracket-balanced object, with one string-safe repair pass
+(trailing commas, comments, curly quotes); unknown action words land as append,
+bad op rows are dropped individually, and a reply cut at the output cap gets
+one continuation. If nothing parses after one repair round-trip, the model's
+own answer is shown as a normal assistant message with a muted note that
+nothing was applied.
+
+### Fixed — Local agent access pauses after refused connections
+
+Three consecutive refused connections to the local adapter pause automatic
+reconnects instead of looping; the pause survives a worker restart, Settings
+offers **Reconnect now**, and toggling the switch or editing the address or
+token retries at once. A connected link dropped by the server still
+auto-recovers. The adapter socket now lives in the offscreen relay so refused
+connections no longer fill `chrome://extensions` errors.
+
+### Fixed — Updater trusts the transferred GitHub repository
+
+After the repository moved owners, update checks no longer fail with "untrusted
+page URL": the new canonical owner and the legacy `dcc123456` release URLs are
+both accepted for release pages and asset downloads, and the feedback entry
+points at the new repository.
 
 ### Fixed — Reloading the extension no longer freezes open pages
 
